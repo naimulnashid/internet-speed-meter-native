@@ -9,6 +9,8 @@ Live download and upload speed on the Windows taskbar, in the clock's own
 size, with a permanent history of what the connection has done and a speed
 test of what it can do. One native app, no browser, no server.
 
+> **Status:** in active development, built for my own setup. Updates can change the history log format, so copy the history folder before updating; `speedmeter stats` shows where it is.
+
 ![The Speed page: today's and all-time fastest seconds, the best sustained averages, and the daily peak](docs/screenshots/speed.webp)
 
 ## What it does
