@@ -258,11 +258,14 @@ public static class Ui
             Content = label,
             Padding = new Thickness(13.6, 5.4, 13.6, 6.4),
             MinWidth = 0,
-            CornerRadius = new CornerRadius(OnyxMetrics.RadiusPill),
             BorderThickness = new Thickness(1),
             Background = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TransparentBrush,
             BorderBrush = active ? OnyxTheme.AccentFillBrush : OnyxTheme.BorderStrongBrush,
         };
+        // A pill: half the height. WinUI does not clamp an oversized radius as
+        // CSS does, so the pill token (999) drew an ellipse; the height follows
+        // the text size and the zoom, so it is read, not fixed.
+        chip.SizeChanged += (_, e) => chip.CornerRadius = new CornerRadius(e.NewSize.Height / 2);
         chip.Resources["ButtonBackgroundPointerOver"] = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TransparentBrush;
         chip.Resources["ButtonBackgroundPressed"] = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TransparentBrush;
         chip.Resources["ButtonBorderBrushPointerOver"] = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TextFaintBrush;
