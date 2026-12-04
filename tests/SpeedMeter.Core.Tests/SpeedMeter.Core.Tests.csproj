@@ -17,6 +17,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The colours the app paints, Onyx's generated palette: plain
+         System.Drawing, so it compiles here and is held to Onyx's tokens. -->
+    <Compile Include="..\..\src\SpeedMeter.App\Theme\OnyxPalette.cs" Link="Linked\OnyxPalette.cs" />
+    <None Include="Onyx\tokens.resolved.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

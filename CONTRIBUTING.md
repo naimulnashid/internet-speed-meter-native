@@ -37,6 +37,6 @@ The tests need no admin rights, no network and no real data.
   tests, CSVs and the `screenshots/` folder.
 - **Screenshots come from the demo data only.** Make it with
   `dotnet run --project src\SpeedMeter.Cli -- demo-data demo-data` and render
-  with `tools\Snapshot.ps1`, rather than photographing your own history.
+  with `scripts\Snapshot.ps1`, rather than photographing your own history.
 - **No new dependencies without a reason.** The app is meant to build years
   from now from what is on disk.

@@ -1,8 +1,8 @@
 /*
-  The app's own tokens (src/SpeedMeter.App/Theme/Palette.cs for the dashboard,
-  Meter/MeterPalette.cs for the taskbar text and the details panel), so the
-  site and the screenshots on it read as one product. Green is download and
-  the accent, amber is upload, as on the taskbar. Dark is the default, as in
+  The app's tokens, which are Onyx's (dist/web/onyx.css in the Onyx design
+  system; the app reads the same values from Theme/OnyxPalette.cs), so the
+  site and the screenshots on it read as one product. Green (accent-green) is
+  download and the accent, amber (series-2) is upload, as on the taskbar. Dark is the default, as in
   the app; light follows the visitor's system unless they pick.
 */
 :root {
@@ -13,7 +13,7 @@
   --border-strong: #2c2c33;
   --text: #f5f5f7;
   --text-dim: #a1a1aa;
-  --text-faint: #7c7c88;
+  --text-faint: #7d7d89;
   --warn: #ff4d4f;
   --good: #22c55e;
   --grid: #1a1a1e;
@@ -24,24 +24,24 @@
   --shadow: 0 0 0 1px rgba(255, 255, 255, 0.02);
   --menu-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
 
-  --down: #6ee7a8; --down-bright: #8df3bd;
-  --up: #ffc46b;
+  --down: #00e676; --down-bright: #00ff84;
+  --up: #ffb300;
   --accent: var(--down);
   --accent-bright: var(--down-bright);
-  --on-accent: #03140a;
+  --on-accent: #000000;
 
   color-scheme: dark;
 }
 
 :root[data-theme='light'] {
-  --bg: #f4f5f7;
+  --bg: #e6e6ea;
   --bg-panel: #ffffff;
   --bg-inset: #eef0f3;
   --border: #e3e5ea;
   --border-strong: #cfd2d9;
   --text: #16171a;
   --text-dim: #52525b;
-  --text-faint: #6b6b76;
+  --text-faint: #64646e;
   --warn: #b42318;
   --good: #15803d;
   --grid: #eceef2;
@@ -52,9 +52,8 @@
   --shadow: 0 1px 2px rgba(17, 19, 24, 0.06), 0 2px 6px rgba(17, 19, 24, 0.05);
   --menu-shadow: 0 12px 32px rgba(17, 19, 24, 0.16);
 
-  /* Deepened until they read as text on white: green 5.6:1, amber 5.2:1. */
-  --down: #0f7a3d; --down-bright: #0b6b35;
-  --up: #a35a00;
+  --down: #007a3d; --down-bright: #006633;
+  --up: #a16207;
   --on-accent: #ffffff;
   color-scheme: light;
 }
@@ -156,7 +155,7 @@ h1 { font-size: clamp(2.3rem, 5.2vw, 4.2rem); line-height: 1.05; font-weight: 70
 /* ---------------------------------------------------------------- the taskbar mock */
 .tb {
   --tb-bg: rgba(32, 32, 36, 0.96); --tb-text: #f2f2f5; --tb-dim: #9a9aa6; --tb-icon: #3a3a42;
-  --m-down: #6ee7a8; --m-up: #ffc46b;
+  --m-down: #00e676; --m-up: #ffb300;
   display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 14px;
   background: var(--tb-bg); color: var(--tb-text); border-top: 1px solid rgba(255, 255, 255, 0.08);
   font: 13px 'Segoe UI', Geist, system-ui, sans-serif; font-variant-numeric: tabular-nums;
@@ -258,14 +257,14 @@ h3.group { margin: 36px 0 14px; font: 500 13px 'Geist Mono', monospace; letter-s
 .check input { accent-color: var(--accent); width: 15px; height: 15px; }
 .tooltip-mock { background: var(--tip-bg); border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 10px; font: 12.5px 'Segoe UI', Geist, sans-serif; line-height: 1.5; box-shadow: var(--menu-shadow); font-variant-numeric: tabular-nums; white-space: pre; margin-top: -4px; }
 
-/* details panel (the meter's own palette) */
+/* details panel (Onyx's palette, as the meter paints it: popover, strong edge) */
 .flyouts { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; border-radius: 12px; background: #7d7f88; justify-content: center; }
 .flyout {
-  --fb: #1f1f23; --fbo: #3a3a42; --ft: #f2f2f5; --fd: #9a9aa6; --fg: #2e2e36; --fl: #8df3bd; --fdown: #6ee7a8; --fup: #ffc46b;
-  width: 340px; background: var(--fb); border: 1px solid var(--fbo); color: var(--ft); font: 13px 'Segoe UI', Geist, sans-serif; font-variant-numeric: tabular-nums;
+  --fb: #131317; --fbo: #2c2c33; --ft: #f5f5f7; --fd: #a1a1aa; --fg: #1a1a1e; --fl: #00ff84; --fdown: #00e676; --fup: #ffb300;
+  width: 340px; background: var(--fb); border: 1px solid var(--fbo); color: var(--ft); font: 13px Geist, 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
-.fl-light { --fb: #fafafc; --fbo: #d8d8e0; --ft: #1a1a1f; --fd: #666670; --fg: #e6e6ec; --fl: #0b6b35; --fdown: #0b6b35; --fup: #9a5400; }
+.fl-light { --fb: #ffffff; --fbo: #cfd2d9; --ft: #16171a; --fd: #52525b; --fg: #e3e5ea; --fl: #006633; --fdown: #007a3d; --fup: #a16207; }
 .fl-body { padding: 10px 14px 12px; }
 .fl-head { display: flex; justify-content: space-between; color: var(--fd); }
 .fl-head small { font-size: 12px; }

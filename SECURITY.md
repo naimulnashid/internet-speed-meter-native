@@ -27,7 +27,7 @@ boundaries are these:
 - **The files it writes**: `settings.ini`, the history and
   `speedtests.jsonl`, all under the user's own profile or a folder the user
   chose. Anything that makes the app write outside them is in scope.
-- **The installer and uninstaller** (`tools\Install.ps1`, `Uninstall.ps1`),
+- **The installer and uninstaller** (`scripts\Install.ps1`, `Uninstall.ps1`),
   which run as the user and touch only the per-user program folder, Start
   menu, Run key and Installed apps entry.
 

@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Windows.Forms;
+using SpeedMeter.App.Theme;
 using SpeedMeter.Core;
 using SpeedMeter.Core.View;
 
@@ -48,25 +49,27 @@ internal sealed class FlyoutForm : Form
         DoubleBuffered = true;
         KeyPreview = true;
         using (var g = CreateGraphics()) _scale = g.DpiX / 96f;
-        ClientSize = new Size(S(300), S(248));
+        ClientSize = new Size(S(340), S(256));
         BuildFonts();
     }
 
-    /// <summary>"Open dashboard" was clicked.</summary>
+    /// <summary>"Open Internet Speed Meter" was clicked.</summary>
     public event Action? OpenDashboard;
 
-    /// <summary>"Run a speed test" was clicked.</summary>
+    /// <summary>"Speed test" was clicked.</summary>
     public event Action? OpenSpeedTest;
 
     private int S(double value) => (int)Math.Round(value * _scale);
 
     private void BuildFonts()
     {
-        _fontLabel = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel);
-        _fontValue = new Font("Segoe UI Semibold", S(22), FontStyle.Regular, GraphicsUnit.Pixel);
-        _fontUnit = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel);
-        _fontTiny = new Font("Segoe UI", S(11), FontStyle.Regular, GraphicsUnit.Pixel);
-        _fontLink = new Font("Segoe UI Semibold", S(12), FontStyle.Regular, GraphicsUnit.Pixel);
+        // Onyx's type scale: the rates in h2, the unit a fraction of the rate,
+        // everything else caption, the smallest text there is.
+        _fontLabel = MeterFonts.Of(S(OnyxMetrics.FontSizeCaption));
+        _fontValue = MeterFonts.Of(S(OnyxMetrics.FontSizeH2), semibold: true);
+        _fontUnit = MeterFonts.Of(S(OnyxMetrics.FontSizeH2 * 0.6));
+        _fontTiny = MeterFonts.Of(S(OnyxMetrics.FontSizeCaption));
+        _fontLink = MeterFonts.Of(S(OnyxMetrics.FontSizeCaption), semibold: true);
     }
 
     protected override CreateParams CreateParams
@@ -225,8 +228,8 @@ internal sealed class FlyoutForm : Form
 
         DrawGraph(g, new Rectangle(pad, S(112), Width - pad * 2, S(58)));
 
-        var footY = S(178);
-        g.DrawString($"Session   ▼ {Format.Total(_totalDown)}    ▲ {Format.Total(_totalUp)}", _fontTiny, dim, pad, footY);
+        var footY = S(180);
+        g.DrawString($"Session  ▼ {Format.Total(_totalDown)}  ▲ {Format.Total(_totalUp)}", _fontTiny, dim, pad, footY);
         var peak = "peak " + Format.SpeedLong(_peak, _units);
         var peakSize = g.MeasureString(peak, _fontTiny);
         g.DrawString(peak, _fontTiny, dim, right - peakSize.Width, footY);
@@ -234,15 +237,15 @@ internal sealed class FlyoutForm : Form
         // A status line only when something is wrong (recording stopped).
         if (_status is { Length: > 0 } status)
         {
-            using var warn = new SolidBrush(_palette.Dark ? Color.FromArgb(0xFF, 0x7A, 0x7C) : Color.FromArgb(0xB4, 0x23, 0x18));
-            g.DrawString(Format.Ellipsize(status, 46), _fontTiny, warn, pad, footY + S(17));
+            using var warn = new SolidBrush(_palette.Danger);
+            g.DrawString(Format.Ellipsize(status, 46), _fontTiny, warn, pad, footY + S(19));
         }
 
         // The way into the dashboard, ruled off from the live part above.
         var linkY = Height - S(30);
         using (var rule = new Pen(_palette.CardBorder)) g.DrawLine(rule, 0, linkY - S(8), Width, linkY - S(8));
-        _dashboardLink = DrawLink(g, "Open dashboard", pad, linkY, _hover == 1, alignRight: false);
-        _testLink = DrawLink(g, "Run a speed test", right, linkY, _hover == 2, alignRight: true);
+        _dashboardLink = DrawLink(g, "Open Internet Speed Meter", pad, linkY, _hover == 1, alignRight: false);
+        _testLink = DrawLink(g, "Speed test", right, linkY, _hover == 2, alignRight: true);
     }
 
     private RectangleF DrawLink(Graphics g, string text, float x, float y, bool hover, bool alignRight)
@@ -278,7 +281,9 @@ internal sealed class FlyoutForm : Form
         using (var brush = new SolidBrush(_palette.Text)) g.DrawString(value, _fontValue, brush, textX, y);
         var valueSize = g.MeasureString(value, _fontValue);
         using var dim = new SolidBrush(_palette.TextDim);
-        g.DrawString(unit, _fontUnit, dim, textX + valueSize.Width - S(4), y + S(13));
+        // The unit sits on the figure's baseline, as it does beside a figure in the window.
+        var unitSize = g.MeasureString(unit, _fontUnit);
+        g.DrawString(unit, _fontUnit, dim, textX + valueSize.Width - S(4), y + valueSize.Height - unitSize.Height - S(1));
     }
 
     private void DrawGraph(Graphics g, Rectangle area)

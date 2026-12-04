@@ -115,11 +115,17 @@ public static class Format
     /// <summary>"2 Oct, 15:10", local time.</summary>
     public static string Stamp(DateTime utc) => utc.ToLocalTime().ToString("d MMM, HH:mm", Inv);
 
-    /// <summary>"2 Oct".</summary>
+    /// <summary>"2026-10-02 15:10", local time: the form a table, a log or a file takes.</summary>
+    public static string StampIso(DateTime utc) => utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv);
+
+    /// <summary>"2026-10-02": a date in a table, a log, or "since" under a figure.</summary>
+    public static string Day(DateTime localDay) => localDay.ToString("yyyy-MM-dd", Inv);
+
+    /// <summary>"2 Oct": a chart axis.</summary>
     public static string DayShort(DateTime localDay) => localDay.ToString("d MMM", Inv);
 
-    /// <summary>"Thu 2 Oct 2026".</summary>
-    public static string DayLong(DateTime localDay) => localDay.ToString("ddd d MMM yyyy", Inv);
+    /// <summary>"Thursday, 2 October 2026": a tooltip or a heading.</summary>
+    public static string DayLong(DateTime localDay) => localDay.ToString("dddd, d MMMM yyyy", Inv);
 
     /// <summary>"23h 10m" / "4m 12s" / "9s".</summary>
     public static string Duration(TimeSpan span) =>

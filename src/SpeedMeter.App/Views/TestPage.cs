@@ -2,7 +2,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using SpeedMeter.App.Charts;
+using SpeedMeter.App.Charting;
 using SpeedMeter.App.Controls;
 using SpeedMeter.App.State;
 using SpeedMeter.App.Theme;
@@ -149,12 +149,12 @@ public sealed class TestPage(PageContext ctx) : IPage
         // starting a run does not make the card taller.
         var meter = new StackPanel { Opacity = session.Busy && session.Phase != TestPhase.Saving ? 1 : 0 };
         _progressTrack = new Grid { Height = 6, Margin = new Thickness(0, 8, 0, 0) };
-        _progressTrack.Children.Add(new Border { Background = Palette.InsetBrush, CornerRadius = new CornerRadius(3), BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(1) });
-        _progressFill = new Border { CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left, Width = 0, Background = session.Phase == TestPhase.Upload ? Palette.UpBrush : Palette.DownBrush };
+        _progressTrack.Children.Add(new Border { Background = OnyxTheme.SurfaceInsetBrush, CornerRadius = new CornerRadius(3), BorderBrush = OnyxTheme.BorderBrush, BorderThickness = new Thickness(1) });
+        _progressFill = new Border { CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left, Width = 0, Background = session.Phase == TestPhase.Upload ? Directions.UpBrush : Directions.DownBrush };
         _progressTrack.Children.Add(_progressFill);
         _progressTrack.SizeChanged += (_, _) => OnProgress();
         meter.Children.Add(_progressTrack);
-        _progressText = Ui.Text(" ", 14, 400, Palette.TextFaintBrush, numeric: true);
+        _progressText = Ui.Text(" ", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, numeric: true);
         _progressText.Margin = new Thickness(0, 8, 0, 0);
         meter.Children.Add(_progressText);
         body.Children.Add(meter);
@@ -183,12 +183,12 @@ public sealed class TestPage(PageContext ctx) : IPage
         _upChart.Set([.. session.UpSeries], shown?.UpBps);
         UIElement[] cards =
         [
-            Parts.FigureCard("Download", LegValue(shown is null ? Parts.Figure("-", null, Palette.DownBrush) : Parts.RateValue(shown.DownBps, units, Palette.DownBrush),
+            Parts.FigureCard("Download", LegValue(shown is null ? Parts.Figure("-", null, Directions.DownBrush) : Parts.RateValue(shown.DownBps, units, Directions.DownBrush),
                 shown is null ? null : $"peak second {Format.Rate(shown.PeakDownBps, units)}",
-                shown is null ? null : $"{Format.Bytes(shown.DownBytes)} over {shown.DownSeconds:0.0}s"), [], 0, Parts.Icon("", Palette.DownBrush), _downChart),
-            Parts.FigureCard("Upload", LegValue(shown is null ? Parts.Figure("-", null, Palette.UpBrush) : Parts.RateValue(shown.UpBps, units, Palette.UpBrush),
+                shown is null ? null : $"{Format.Bytes(shown.DownBytes)} over {shown.DownSeconds:0.0}s"), [], 0, Parts.Icon("", Directions.DownBrush), _downChart),
+            Parts.FigureCard("Upload", LegValue(shown is null ? Parts.Figure("-", null, Directions.UpBrush) : Parts.RateValue(shown.UpBps, units, Directions.UpBrush),
                 shown is null ? null : $"peak second {(shown.PeakUpBps is { } pu ? Format.Rate(pu, units) : "-")}",
-                shown is null ? null : $"{Format.Bytes(shown.UpBytes)} over {shown.UpSeconds:0.0}s"), [], 60, Parts.Icon("", Palette.UpBrush), _upChart),
+                shown is null ? null : $"{Format.Bytes(shown.UpBytes)} over {shown.UpSeconds:0.0}s"), [], 60, Parts.Icon("", Directions.UpBrush), _upChart),
         ];
         // Two equal rows: stretched to the dial card's height, each takes half.
         var stack = new Grid { RowSpacing = 18.4 };
@@ -213,8 +213,8 @@ public sealed class TestPage(PageContext ctx) : IPage
         row.Children.Add(figure);
         // A blank line keeps its place, so the row does not shift when the figures land.
         var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
-        var first = Ui.Text(peak ?? " ", 15, 400, Palette.TextMutedBrush, numeric: true);
-        var second = Ui.Text(moved ?? " ", 14, 400, Palette.TextFaintBrush, numeric: true);
+        var first = Ui.Text(peak ?? " ", TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true);
+        var second = Ui.Text(moved ?? " ", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, numeric: true);
         second.Margin = new Thickness(0, 3, 0, 0);
         foreach (var line in new[] { first, second })
         {
@@ -295,10 +295,10 @@ public sealed class TestPage(PageContext ctx) : IPage
         {
             var stack = new StackPanel();
             stack.Children.Add(Parts.StatLabel(label));
-            var v = mono ? Ui.Mono(value, 15, Palette.TextBrush) : Ui.Text(value, 16, 500, Palette.TextBrush, wrap: true);
+            var v = mono ? Ui.Mono(value, OnyxTheme.TextBrush) : Ui.Text(value, TextStyle.Body, 500, OnyxTheme.TextBrush, wrap: true);
             v.Margin = new Thickness(0, 6, 0, 0);
             stack.Children.Add(v);
-            var f = Ui.Text(foot, 14, 400, Palette.TextFaintBrush, wrap: true);
+            var f = Ui.Text(foot, TextStyle.Small, 400, OnyxTheme.TextFaintBrush, wrap: true);
             f.Margin = new Thickness(0, 4, 0, 0);
             stack.Children.Add(f);
             return stack;
@@ -310,11 +310,7 @@ public sealed class TestPage(PageContext ctx) : IPage
             Column("Serving datacentre", $"{meta.Colo?.City} ({meta.Colo?.Iata})", $"{meta.Colo?.Region} · over {meta.HttpProtocol}"));
         grid.Margin = new Thickness(0);
         body.Children.Add(grid);
-        var foot = Ui.Text("The datacentre is whichever one Cloudflare routes you to, so a result says as much about the path to it as about your line. A distant one is itself a finding.",
-            14, 400, Palette.TextFaintBrush, wrap: true);
-        foot.Margin = new Thickness(0, 18, 0, 0);
-        body.Children.Add(foot);
-        return Ui.Panel("Connection", "Both ends of what is being measured, from speed.cloudflare.com/meta.", null, body, rise: false);
+        return Ui.Panel("Connection", null, null, body, rise: false);
     }
 
     private Border RunsPanel(TestData data)
@@ -334,120 +330,42 @@ public sealed class TestPage(PageContext ctx) : IPage
                 ? $"{r.LatencyMs:0} ms"
                 : $"{r.LatencyMs:0} / {Dash(r.LoadedLatencyMs)} / {Dash(r.LoadedUpLatencyMs)} ms";
             var loss = r.Loss is { } l ? Percent(l.Total) : "—";
-            var ran = DataTable.Cell($"{r.DownSeconds:0.0}s{(r.TooShort ? " ⚠" : "")}", r.TooShort ? Palette.WarnBrush : Palette.TextMutedBrush);
+            var ran = DataTable.Cell($"{r.DownSeconds:0.0}s{(r.TooShort ? " ⚠" : "")}", r.TooShort ? OnyxTheme.DangerBrush : OnyxTheme.TextDimBrush);
             if (r.TooShort) Ui.SetTip(ran, "Too short to be reliable");
-            var lossCell = DataTable.Cell(loss, Palette.TextMutedBrush);
+            var lossCell = DataTable.Cell(loss, OnyxTheme.TextDimBrush);
             if (r.Loss is { } ll) Ui.SetTip(lossCell, $"idle {Percent(ll.Idle)} · download {Percent(ll.Down)} · upload {Percent(ll.Up)} · {ll.Total.Lost} of {ll.Total.Sent} pings lost");
-            var seenCell = DataTable.Cell(r.Device is not null || seen is null ? "—" : Format.Rate(seen.Value, data.Units), Palette.TextMutedBrush);
+            var seenCell = DataTable.Cell(r.Device is not null || seen is null ? "—" : Format.Rate(seen.Value, data.Units), OnyxTheme.TextDimBrush);
             if (r.Device is not null) Ui.SetTip(seenCell, "Run on another device; the meter only sees this PC");
             table.AddRow([
-                Parts.MonoCell(Format.Stamp(r.At.ToUniversalTime())),
-                DataTable.Cell(size, Palette.TextMutedBrush, numeric: false),
-                DataTable.Cell(Format.Rate(r.DownBps, data.Units), Palette.DownBrush, 600),
-                DataTable.Cell(Format.Rate(r.UpBps, data.Units), Palette.UpBrush, 600),
-                DataTable.Cell(latency, Palette.TextMutedBrush),
+                Parts.MonoCell(Format.StampIso(r.At.ToUniversalTime())),
+                DataTable.Cell(size, OnyxTheme.TextDimBrush, numeric: false),
+                DataTable.Cell(Format.Rate(r.DownBps, data.Units), Directions.DownBrush, 600),
+                DataTable.Cell(Format.Rate(r.UpBps, data.Units), Directions.UpBrush, 600),
+                DataTable.Cell(latency, OnyxTheme.TextDimBrush),
                 lossCell,
                 ran,
                 seenCell,
-                DataTable.Cell(Format.Bytes(r.TotalBytes), Palette.TextMutedBrush),
+                DataTable.Cell(Format.Bytes(r.TotalBytes), OnyxTheme.TextDimBrush),
             ]);
         }
 
         var body = new StackPanel();
         body.Children.Add(table.Build());
-        if (data.Pages > 1) body.Children.Add(Pager(data.Page, data.Pages));
-        var foot = Ui.Paragraph("Results are kept in `speedtests.jsonl` beside the history, one line per run, and survive anything that keeps the history.", 14, Palette.TextFaintBrush);
-        foot.Margin = new Thickness(0, 18, 0, 0);
-        body.Children.Add(foot);
-
-        var first = (data.Page - 1) * PageSize + 1;
-        var last = Math.Min(data.Page * PageSize, data.Total);
-        var aside = Ui.Text($"{first}–{last} of {Format.Count(data.Total)}", 15, 500, Palette.TextMutedBrush, numeric: true);
-        return Ui.Panel("Previous runs", "Each run, beside what the meter independently recorded at the adapter.", aside, body, rise: false);
+        if (data.Pages > 1)
+        {
+            // Onyx's pager: page 1 is the newest, so the ends read Newest and Oldest.
+            var pager = new Pager(data.Page, data.Total, "runs", PageOrder.Time, PageSize);
+            pager.PageChanged += to =>
+            {
+                _page = to;
+                ctx.Redraw();
+            };
+            body.Children.Add(pager);
+        }
+        return Ui.Panel("Previous runs", null, null, body, rise: false);
     }
 
     private static string Dash(double? ms) => ms is { } v ? v.ToString("0", CultureInfo.InvariantCulture) : "–";
 
     private static string Percent(LossCount c) => c.Fraction is { } f ? (f * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%" : "-";
-
-    /// <summary>
-    /// Newest and Oldest at the ends, Newer and Older a step each, the page
-    /// numbers around this one (Core/View/Pages), and a box that goes straight
-    /// to any page. Page 1 is the newest. The sibling apps' pager.
-    /// </summary>
-    private FrameworkElement Pager(int current, int pages)
-    {
-        void Go(int page)
-        {
-            _page = Math.Clamp(page, 1, pages);
-            ctx.Redraw();
-        }
-
-        var pager = new WrapPanel { HorizontalSpacing = 7, VerticalSpacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
-        Button Step(string label, int to, bool enabled, string tip)
-        {
-            var chip = Ui.Chip(label, false);
-            chip.IsEnabled = enabled;
-            chip.Click += (_, _) => Go(to);
-            Ui.SetTip(chip, tip);
-            return chip;
-        }
-        pager.Children.Add(Step("Newest", 1, current > 1, "First page: the newest runs"));
-        pager.Children.Add(Step("← Newer", current - 1, current > 1, "Previous page"));
-
-        var numbers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(6, 0, 6, 0) };
-        foreach (var item in Pages.Items(current, pages))
-        {
-            if (item is not { } n)
-            {
-                var gap = Ui.Text("…", 15, 400, Palette.TextFaintBrush, selectable: false);
-                gap.VerticalAlignment = VerticalAlignment.Center;
-                numbers.Children.Add(gap);
-                continue;
-            }
-            var chip = Ui.Chip(n.ToString(CultureInfo.InvariantCulture), n == current);
-            chip.MinWidth = 40;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, $"Page {n}");
-            chip.Click += (_, _) => Go(n);
-            numbers.Children.Add(chip);
-        }
-        pager.Children.Add(numbers);
-        pager.Children.Add(Step("Older →", current + 1, current < pages, "Next page"));
-        pager.Children.Add(Step("Oldest", pages, current < pages, "Last page: the oldest runs"));
-
-        var jump = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(10, 0, 0, 0) };
-        var label = Ui.Text("Go to page", 15, 400, Palette.TextMutedBrush, selectable: false);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        jump.Children.Add(label);
-        var box = new NumberBox
-        {
-            Value = current,
-            Minimum = 1,
-            Maximum = pages,
-            Width = 76,
-            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden,
-            ValidationMode = NumberBoxValidationMode.InvalidInputOverwritten,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, $"Page number, 1 to {pages}");
-        void Submit()
-        {
-            if (!double.IsNaN(box.Value)) Go((int)box.Value);
-        }
-        box.KeyDown += (_, e) =>
-        {
-            if (e.Key != Windows.System.VirtualKey.Enter) return;
-            e.Handled = true;
-            Submit();
-        };
-        jump.Children.Add(box);
-        var of = Ui.Text($"of {pages}", 15, 400, Palette.TextMutedBrush, selectable: false);
-        of.VerticalAlignment = VerticalAlignment.Center;
-        jump.Children.Add(of);
-        var go = Ui.Chip("Go", false, 14);
-        go.Click += (_, _) => Submit();
-        jump.Children.Add(go);
-        pager.Children.Add(jump);
-        return pager;
-    }
 }

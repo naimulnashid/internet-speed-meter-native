@@ -30,11 +30,11 @@
   the installed copy.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1 -HistoryFolder D:\History\speed -RawFolder D:\History\speed-raw
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -HistoryFolder D:\History\speed -RawFolder D:\History\speed-raw
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1 -Uninstall
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -Uninstall
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\Install.ps1    # inside an extracted release zip
 #>
@@ -200,13 +200,13 @@ if ($fresh -or $HistoryFolder -or $RawFolder) {
   if ($current) { Write-Host "History folder already set: $(($current -split '=', 2)[1].Trim())" }
 }
 
-# ---- 5. Start with Windows ---------------------------------------------------------
+# ---- 5. Start at login -------------------------------------------------------------
 # The value name is the C# meter's, so this replaces its entry (StartupRegistration.cs).
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 if (-not $NoStartup) {
   $previous = (Get-ItemProperty -Path $runKey -Name 'InternetSpeedMeter' -ErrorAction SilentlyContinue).InternetSpeedMeter
   New-ItemProperty -Path $runKey -Name 'InternetSpeedMeter' -Value "`"$exe`" --tray" -PropertyType String -Force | Out-Null
-  if ($previous -and $previous -notlike "*$exe*") { Write-Host "Start with Windows now starts this app instead of $previous" }
+  if ($previous -and $previous -notlike "*$exe*") { Write-Host "Start at login now starts this app instead of $previous" }
   else { Write-Host 'Starts with Windows (turn it off from the tray menu or Task Manager).' }
 }
 

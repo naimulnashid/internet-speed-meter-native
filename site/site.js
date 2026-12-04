@@ -27,7 +27,7 @@ function storedTheme() {
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', t === 'light' ? '#f4f5f7' : '#000000');
+  if (meta) meta.setAttribute('content', t === 'light' ? '#e6e6ea' : '#000000');
 }
 
 applyTheme(storedTheme() ?? systemTheme());
@@ -334,10 +334,10 @@ const live = (() => {
   return { step, hist, session, get down() { return down; }, get up() { return up; } };
 })();
 
-/* The taskbar's own palette, by the TASKBAR's theme (MeterPalette.cs). */
+/* The taskbar's palette (Onyx's, via MeterPalette.cs), by the TASKBAR's theme. */
 const METER = {
-  dark: { down: '#6EE7A8', up: '#FFC46B', bg: '#202024' },
-  light: { down: '#0B6B35', up: '#9A5400', bg: '#EEF0F4' },
+  dark: { down: '#00E676', up: '#FFB300', bg: '#202024' },
+  light: { down: '#007A3D', up: '#A16207', bg: '#EEF0F4' },
 };
 
 const meterState = { tbTheme: 'dark', side: 'left', layout: 'both', unitLetters: true, upTop: false };
@@ -456,7 +456,7 @@ function flyoutHtml(pal) {
       </svg></div>
       <div class="fl-foot"><span>Session&nbsp;&nbsp; ▼ ${total(live.session.down)}&nbsp;&nbsp;&nbsp; ▲ ${total(live.session.up)}</span><span>peak ${speedLong(live.session.peak)}</span></div>
     </div>
-    <div class="fl-links"><span>Open dashboard</span><span>Run a speed test</span></div>`;
+    <div class="fl-links"><span>Open Internet Speed Meter</span><span>Speed test</span></div>`;
 }
 function splitLong(bps) {
   const s = speedLong(bps);
@@ -493,7 +493,7 @@ const menuOpen = new Set(['tray-4', 'gear-0']);
 function trayMenu() {
   const m = meterState;
   return [
-    ['Open dashboard', { bold: true }], ['Run a speed test…', { act: 'test' }], ['Details…'], '-',
+    ['Open Internet Speed Meter'], ['Run a speed test', { act: 'test' }], '-', ['Details'],
     ['Show speeds on', { sub: [
       ['Taskbar text (clock size)', { check: true }], ['Tray icon numbers', { check: true }], '-',
       ['Taskbar text position', { sub: [['Left end', { check: m.side === 'left', act: 'side:left' }], ['Right, beside the clock', { check: m.side === 'right', act: 'side:right' }]] }],
@@ -505,7 +505,7 @@ function trayMenu() {
       '-', ['Show unit letters', { check: m.unitLetters, act: 'unitletters' }], ['Upload on top', { check: m.upTop, act: 'uptop' }], '-',
       ['Text colour', { sub: [['Match taskbar', { check: true }], ['Light text (dark taskbar)', { check: false }], ['Dark text (light taskbar)', { check: false }]] }],
     ] }],
-    '-', ['Start with Windows', { check: true }], ['Reset session counters', { act: 'reset' }], '-', ['Exit'],
+    ['Reset session counters', { act: 'reset' }], '-', ['Start at login', { check: true }], '-', ['Exit'],
   ];
 }
 
@@ -513,7 +513,7 @@ function gearMenu() {
   return [
     ['Theme', { sub: [['Dark', { check: !isLight(), act: 'theme:dark' }], ['Light', { check: isLight(), act: 'theme:light' }], ['Use Windows setting', { check: false, act: 'theme:system' }]] }],
     ['Units', { sub: [['Bits (Kbps, Mbps)', { check: units === 'bits', act: 'units:bits' }], ['Bytes (KB/s, MB/s)', { check: units === 'bytes', act: 'units:bytes' }]] }],
-    '-', ['Start with Windows', { check: true }], ['Notify when recording stops', { check: true }], ['Notify when a test ends while closed', { check: true }], '-',
+    '-', ['Start at login', { check: true }], ['Notify when recording stops', { check: true }], ['Notify when a test ends while closed', { check: true }], '-',
     ['Zoom in', { kb: 'Ctrl+Plus' }], ['Zoom out', { kb: 'Ctrl+Minus' }], ['Reset zoom (100%)', { kb: 'Ctrl+0' }], '-',
     ['Export history as CSV…'], ['Open history folder'], ['Open raw samples folder'], ['Open settings folder'], '-', ['Exit'],
   ];

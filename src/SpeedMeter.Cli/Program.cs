@@ -84,12 +84,12 @@ static int Stats()
         return 0;
     }
     var (down, up) = HistoryStats.Peaks(days);
-    Console.WriteLine($"days         {days.Count}, {Format.DayLong(days[0].Day)} to {Format.DayLong(days[^1].Day)}");
+    Console.WriteLine($"days         {days.Count}, {Format.Day(days[0].Day)} to {Format.Day(days[^1].Day)}");
     Console.WriteLine($"recorded     {Format.Duration(TimeSpan.FromSeconds(days.Sum(d => (long)d.Seconds)))}");
     Console.WriteLine($"moved        {Format.Bytes(days.Sum(d => (double)d.DownBytes))} down, {Format.Bytes(days.Sum(d => (double)d.UpBytes))} up");
-    Console.WriteLine($"fastest      {Format.Rate(down.BytesPerSecond, settings.Units)} down ({(down.AtUtc is { } a ? Format.Stamp(a) : "-")}), {Format.Rate(up.BytesPerSecond, settings.Units)} up");
+    Console.WriteLine($"fastest      {Format.Rate(down.BytesPerSecond, settings.Units)} down ({(down.AtUtc is { } a ? Format.StampIso(a) : "-")}), {Format.Rate(up.BytesPerSecond, settings.Units)} up");
     var runs = SpeedTestStore.ReadAll(settings.LogFolder);
-    Console.WriteLine($"speed tests  {runs.Count}{(runs.Count > 0 ? $", latest {Format.Stamp(runs[0].At.ToUniversalTime())}: {Format.Rate(runs[0].DownBps, settings.Units)} down" : "")}");
+    Console.WriteLine($"speed tests  {runs.Count}{(runs.Count > 0 ? $", latest {Format.StampIso(runs[0].At.ToUniversalTime())}: {Format.Rate(runs[0].DownBps, settings.Units)} down" : "")}");
     return 0;
 }
 

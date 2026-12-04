@@ -1,7 +1,7 @@
 // Assembles the project site into site/dist for Vercel (Root Directory: site).
 //
 // The screenshots and the icon are copied from where the app keeps them
-// rather than kept here too: tools\Snapshot.ps1 regenerates docs/screenshots,
+// rather than kept here too: scripts\Snapshot.ps1 regenerates docs/screenshots,
 // and a second copy would go stale the first time it did. Vercel's build sees
 // the whole repository, so reaching outside the root directory works there as
 // it does locally.

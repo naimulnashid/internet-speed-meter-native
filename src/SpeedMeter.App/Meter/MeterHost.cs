@@ -52,7 +52,6 @@ internal sealed class MeterHost : ApplicationContext
     private Reading _last = Reading.Idle;
     private Icon? _liveIcon;
     private Icon? _logoIcon;
-    private Font? _menuBoldFont;
     private bool _exiting;
     private int _minutesWritten;
     private int _settingsVersion;
@@ -376,39 +375,41 @@ internal sealed class MeterHost : ApplicationContext
         _menu.Items.Clear();
         foreach (var item in previous) item.Dispose();
 
-        _menuBoldFont ??= new Font(_menu.Font, FontStyle.Bold);
-        var open = new ToolStripMenuItem("Open dashboard", null, (_, _) => Program.OpenDashboard(null)) { Font = _menuBoldFont };
-        _menu.Items.Add(open);
-        _menu.Items.Add(new ToolStripMenuItem("Run a speed test…", null, (_, _) => Program.OpenDashboard("test")));
-        _menu.Items.Add(new ToolStripMenuItem("Details…", null, (_, _) => ToggleFlyout()));
-        _menu.Items.Add(new ToolStripSeparator());
-
-        _menu.Items.Add(BuildDisplayMenu());
-        _menu.Items.Add(BuildAdapterMenu());
-        _menu.Items.Add(BuildUnitsMenu());
-        _menu.Items.Add(BuildIconMenu());
-        _menu.Items.Add(new ToolStripSeparator());
-
-        var startup = new ToolStripMenuItem("Start with Windows", null, (_, _) =>
+        // The order and the shared wording are Onyx's (TrayMenu.Build); only the
+        // items in the middle are this app's own.
+        var spec = new TrayMenuSpec(
+            "Internet Speed Meter",
+            () => Program.OpenDashboard(null),
+            Program.Exit,
+            () => StartupRegistration.IsEnabled,
+            () =>
+            {
+                if (!StartupRegistration.Set(!StartupRegistration.IsEnabled))
+                    MessageBox.Show("Could not update the Windows startup entry. The registry key may be managed by your organisation.",
+                        "Internet Speed Meter", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            })
         {
-            if (!StartupRegistration.Set(!StartupRegistration.IsEnabled))
-                MessageBox.Show("Could not update the Windows startup entry. The registry key may be managed by your organisation.",
-                    "Internet Speed Meter", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        })
-        { Checked = StartupRegistration.IsEnabled };
-        _menu.Items.Add(startup);
-
-        _menu.Items.Add(new ToolStripMenuItem("Reset session counters", null, (_, _) =>
-        {
-            _totalDown = 0;
-            _totalUp = 0;
-            _sessionStart = DateTime.Now;
-            _historyDown.Clear();
-            _historyUp.Clear();
-            Redraw();
-        }));
-        _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => Program.Exit()));
+            MainAction = ("Run a speed test", () => Program.OpenDashboard("test")),
+            AppItems =
+            [
+                TrayItem.Do("Details", ToggleFlyout),
+                BuildDisplayMenu(),
+                BuildAdapterMenu(),
+                BuildUnitsMenu(),
+                BuildIconMenu(),
+                TrayItem.Do("Reset session counters", () =>
+                {
+                    _totalDown = 0;
+                    _totalUp = 0;
+                    _sessionStart = DateTime.Now;
+                    _historyDown.Clear();
+                    _historyUp.Clear();
+                    Redraw();
+                }),
+            ],
+        };
+        foreach (var item in TrayMenu.Build(spec)) _menu.Items.Add(ToStrip(item));
+        MenuStyle.Apply(_menu);
 
         // WinForms opens an EMPTY menu with Cancel already set, and the menu is
         // empty until its first opening builds it: without this, the first
@@ -416,69 +417,88 @@ internal sealed class MeterHost : ApplicationContext
         e.Cancel = false;
     }
 
-    private ToolStripMenuItem Check(string label, bool on, Action<MeterSettings> change) =>
-        new(label, null, (_, _) => Change(change)) { Checked = on };
-
-    private ToolStripMenuItem BuildDisplayMenu()
+    /// <summary>One row of the standard menu as a WinForms item. A row with nothing to run is shown disabled.</summary>
+    private static ToolStripItem ToStrip(TrayItem item)
     {
-        var root = new ToolStripMenuItem("Show speeds on");
-        root.DropDownItems.Add(Check("Taskbar text  (clock size)", _settings.TaskbarText, s => s.TaskbarText = !s.TaskbarText));
-        root.DropDownItems.Add(Check("Tray icon numbers", _settings.TrayNumbers, s => s.TrayNumbers = !s.TrayNumbers));
-        root.DropDownItems.Add(new ToolStripSeparator());
-        var position = new ToolStripMenuItem("Taskbar text position");
-        position.DropDownItems.Add(Check("Left end", _settings.Side == TaskbarSide.Left, s => s.Side = TaskbarSide.Left));
-        position.DropDownItems.Add(Check("Right, beside the clock", _settings.Side == TaskbarSide.Right, s => s.Side = TaskbarSide.Right));
-        root.DropDownItems.Add(position);
-        return root;
+        switch (item.Kind)
+        {
+            case TrayItemKind.Separator:
+                return new ToolStripSeparator();
+            case TrayItemKind.Submenu:
+                var sub = new ToolStripMenuItem(item.Text);
+                foreach (var child in item.Items) sub.DropDownItems.Add(ToStrip(child));
+                return sub;
+            default:
+                var row = new ToolStripMenuItem(item.Text, null, (_, _) => item.Run?.Invoke())
+                {
+                    Enabled = item.Run is not null,
+                    Checked = item.Checked?.Invoke() ?? false,
+                };
+                return row;
+        }
     }
 
-    private ToolStripMenuItem BuildAdapterMenu()
+    private TrayItem Check(string label, bool on, Action<MeterSettings> change) =>
+        TrayItem.Check(label, () => Change(change), () => on);
+
+    private TrayItem BuildDisplayMenu() => TrayItem.Sub("Show speeds on",
+    [
+        Check("Taskbar text  (clock size)", _settings.TaskbarText, s => s.TaskbarText = !s.TaskbarText),
+        Check("Tray icon numbers", _settings.TrayNumbers, s => s.TrayNumbers = !s.TrayNumbers),
+        TrayItem.Line,
+        TrayItem.Sub("Taskbar text position",
+        [
+            Check("Left end", _settings.Side == TaskbarSide.Left, s => s.Side = TaskbarSide.Left),
+            Check("Right, beside the clock", _settings.Side == TaskbarSide.Right, s => s.Side = TaskbarSide.Right),
+        ]),
+    ]);
+
+    private TrayItem BuildAdapterMenu()
     {
-        var root = new ToolStripMenuItem("Adapter");
-        root.DropDownItems.Add(AdapterItem("Automatic (busiest adapter)", MeterSettings.AdapterAuto));
-        root.DropDownItems.Add(AdapterItem("All adapters (combined)", MeterSettings.AdapterAll));
-        root.DropDownItems.Add(new ToolStripSeparator());
+        var items = new List<TrayItem>
+        {
+            AdapterItem("Automatic (busiest adapter)", MeterSettings.AdapterAuto),
+            AdapterItem("All adapters (combined)", MeterSettings.AdapterAll),
+            TrayItem.Line,
+        };
         var adapters = NetMonitor.ListAdapters();
-        if (adapters.Count == 0) root.DropDownItems.Add(new ToolStripMenuItem("No connected adapters") { Enabled = false });
-        foreach (var adapter in adapters) root.DropDownItems.Add(AdapterItem(adapter.Label, adapter.Id));
-        return root;
+        if (adapters.Count == 0) items.Add(new TrayItem(TrayItemKind.Action, "No connected adapters"));
+        items.AddRange(adapters.Select(a => AdapterItem(a.Label, a.Id)));
+        return TrayItem.Sub("Adapter", items);
     }
 
-    private ToolStripMenuItem AdapterItem(string label, string id) => new(label, null, (_, _) =>
+    private TrayItem AdapterItem(string label, string id) => TrayItem.Check(label, () =>
     {
         _historyDown.Clear();
         _historyUp.Clear();
         Change(s => s.Adapter = id);
-    })
-    { Checked = _settings.Adapter == id };
+    }, () => _settings.Adapter == id);
 
-    private ToolStripMenuItem BuildUnitsMenu()
-    {
-        var root = new ToolStripMenuItem("Units");
-        root.DropDownItems.Add(Check("Bytes  (KB/s, MB/s)", _settings.Units == UnitMode.Bytes, s => s.Units = UnitMode.Bytes));
-        root.DropDownItems.Add(Check("Bits  (Kbps, Mbps)", _settings.Units == UnitMode.Bits, s => s.Units = UnitMode.Bits));
-        return root;
-    }
+    private TrayItem BuildUnitsMenu() => TrayItem.Sub("Units",
+    [
+        Check("Bytes  (KB/s, MB/s)", _settings.Units == UnitMode.Bytes, s => s.Units = UnitMode.Bytes),
+        Check("Bits  (Kbps, Mbps)", _settings.Units == UnitMode.Bits, s => s.Units = UnitMode.Bits),
+    ]);
 
-    private ToolStripMenuItem BuildIconMenu()
-    {
-        var root = new ToolStripMenuItem("Icon");
-        var layout = new ToolStripMenuItem("Layout");
-        layout.DropDownItems.Add(Check("Download and upload", _settings.Layout == IconLayout.Both, s => s.Layout = IconLayout.Both));
-        layout.DropDownItems.Add(Check("Download only  (bigger text)", _settings.Layout == IconLayout.DownloadOnly, s => s.Layout = IconLayout.DownloadOnly));
-        layout.DropDownItems.Add(Check("Upload only  (bigger text)", _settings.Layout == IconLayout.UploadOnly, s => s.Layout = IconLayout.UploadOnly));
-        root.DropDownItems.Add(layout);
-        root.DropDownItems.Add(new ToolStripSeparator());
-        root.DropDownItems.Add(Check("Show unit letters", _settings.ShowUnitOnIcon, s => s.ShowUnitOnIcon = !s.ShowUnitOnIcon));
-        root.DropDownItems.Add(Check("Upload on top", _settings.UploadOnTop, s => s.UploadOnTop = !s.UploadOnTop));
-        root.DropDownItems.Add(new ToolStripSeparator());
-        var theme = new ToolStripMenuItem("Text colour");
-        theme.DropDownItems.Add(Check("Match taskbar", _settings.Theme == TextTheme.Auto, s => s.Theme = TextTheme.Auto));
-        theme.DropDownItems.Add(Check("Light text (dark taskbar)", _settings.Theme == TextTheme.Dark, s => s.Theme = TextTheme.Dark));
-        theme.DropDownItems.Add(Check("Dark text (light taskbar)", _settings.Theme == TextTheme.Light, s => s.Theme = TextTheme.Light));
-        root.DropDownItems.Add(theme);
-        return root;
-    }
+    private TrayItem BuildIconMenu() => TrayItem.Sub("Icon",
+    [
+        TrayItem.Sub("Layout",
+        [
+            Check("Download and upload", _settings.Layout == IconLayout.Both, s => s.Layout = IconLayout.Both),
+            Check("Download only  (bigger text)", _settings.Layout == IconLayout.DownloadOnly, s => s.Layout = IconLayout.DownloadOnly),
+            Check("Upload only  (bigger text)", _settings.Layout == IconLayout.UploadOnly, s => s.Layout = IconLayout.UploadOnly),
+        ]),
+        TrayItem.Line,
+        Check("Show unit letters", _settings.ShowUnitOnIcon, s => s.ShowUnitOnIcon = !s.ShowUnitOnIcon),
+        Check("Upload on top", _settings.UploadOnTop, s => s.UploadOnTop = !s.UploadOnTop),
+        TrayItem.Line,
+        TrayItem.Sub("Text colour",
+        [
+            Check("Match taskbar", _settings.Theme == TextTheme.Auto, s => s.Theme = TextTheme.Auto),
+            Check("Light text (dark taskbar)", _settings.Theme == TextTheme.Dark, s => s.Theme = TextTheme.Dark),
+            Check("Dark text (light taskbar)", _settings.Theme == TextTheme.Light, s => s.Theme = TextTheme.Light),
+        ]),
+    ]);
 
     /// <summary>A change made on this thread: applied at once.</summary>
     private void Change(Action<MeterSettings> change)
@@ -530,7 +550,6 @@ internal sealed class MeterHost : ApplicationContext
             _heartbeat.Dispose();
             _tray.Dispose();
             _menu.Dispose();
-            _menuBoldFont?.Dispose();
             _flyout.Dispose();
             _widget.Dispose();
             _liveIcon?.Dispose();

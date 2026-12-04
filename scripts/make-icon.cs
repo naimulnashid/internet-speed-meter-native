@@ -1,7 +1,7 @@
 #:package Svg.Skia@5.2.3
 // Regenerates src/SpeedMeter.App/Assets/app.ico from src/SpeedMeter.App/Assets/app-icon.svg.
 //
-//   dotnet run tools/make-icon.cs
+//   dotnet run scripts/make-icon.cs
 //
 // The .ico is committed because the build embeds it in the exe, but it is a
 // derived file: change the SVG, then run this. Nothing checks that the two

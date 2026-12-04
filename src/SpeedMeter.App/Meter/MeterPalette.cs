@@ -1,5 +1,6 @@
 using System.Drawing;
 using Microsoft.Win32;
+using SpeedMeter.App.Theme;
 using SpeedMeter.Core;
 
 namespace SpeedMeter.App.Meter;
@@ -20,6 +21,9 @@ internal sealed class MeterPalette
     public Color TextDim { get; private init; }
     public Color GraphGrid { get; private init; }
     public Color Link { get; private init; }
+    public Color HoverBack { get; private init; }
+    public Color Danger { get; private init; }
+    public Color Popover { get; private init; }
 
     public static MeterPalette For(TextTheme mode)
     {
@@ -31,31 +35,24 @@ internal sealed class MeterPalette
             _ => !SystemUsesLightTaskbar(),
         };
 
-        return dark
-            ? new MeterPalette
-            {
-                Dark = true,
-                Download = Color.FromArgb(0x6E, 0xE7, 0xA8),
-                Upload = Color.FromArgb(0xFF, 0xC4, 0x6B),
-                CardBack = Color.FromArgb(0x1F, 0x1F, 0x23),
-                CardBorder = Color.FromArgb(0x3A, 0x3A, 0x42),
-                Text = Color.FromArgb(0xF2, 0xF2, 0xF5),
-                TextDim = Color.FromArgb(0x9A, 0x9A, 0xA6),
-                GraphGrid = Color.FromArgb(0x2E, 0x2E, 0x36),
-                Link = Color.FromArgb(0x8D, 0xF3, 0xBD),
-            }
-            : new MeterPalette
-            {
-                Dark = false,
-                Download = Color.FromArgb(0x0B, 0x6B, 0x35),
-                Upload = Color.FromArgb(0x9A, 0x54, 0x00),
-                CardBack = Color.FromArgb(0xFA, 0xFA, 0xFC),
-                CardBorder = Color.FromArgb(0xD8, 0xD8, 0xE0),
-                Text = Color.FromArgb(0x1A, 0x1A, 0x1F),
-                TextDim = Color.FromArgb(0x66, 0x66, 0x70),
-                GraphGrid = Color.FromArgb(0xE6, 0xE6, 0xEC),
-                Link = Color.FromArgb(0x0B, 0x6B, 0x35),
-            };
+        // Onyx's WinForms palette: download is the accent, upload series-2 (the
+        // pair Onyx gives a two-series meter); the card is a popover with a strong edge.
+        var p = OnyxPalette.For(dark, OnyxAccent.Green);
+        return new MeterPalette
+        {
+            Dark = dark,
+            Download = p.Accent,
+            Upload = p.Series2,
+            CardBack = p.Popover,
+            CardBorder = p.BorderStrong,
+            Text = p.Text,
+            TextDim = p.TextDim,
+            GraphGrid = p.ChartGrid,
+            Link = p.AccentBright,
+            HoverBack = p.SurfaceHover,
+            Danger = p.Danger,
+            Popover = p.Popover,
+        };
     }
 
     /// <summary>

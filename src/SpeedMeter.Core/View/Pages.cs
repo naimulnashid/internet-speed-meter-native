@@ -1,14 +1,28 @@
 namespace SpeedMeter.Core.View;
 
+/// <summary>How a table is ordered, which decides what the pager's end buttons say.</summary>
+public enum PageOrder { Rank, Time }
+
+/// <summary>The four step labels of a pager.</summary>
+public sealed record PagerWords(string First, string Prev, string Next, string Last);
+
 /// <summary>
-/// Which page numbers a pager shows: the first and the last, the current page
-/// with two either side, and a gap (null) wherever pages are skipped -
-/// <c>1 … 4 5 6 7 8 … 12</c>. A gap never stands in for a single page: that
-/// page is shown instead, since the marker would be as wide as the number.
-/// The sibling apps' pager, one for one.
+/// Pager arithmetic (rulebook: components, "Pagination"). The same rules as
+/// reference/web/pagerRules.ts, one for one.
 /// </summary>
 public static class Pages
 {
+    /// <summary>One page size for every table in an app.</summary>
+    public const int PageSize = 50;
+
+    public static int Count(int total, int pageSize = PageSize) =>
+        Math.Max(1, (int)Math.Ceiling(Math.Max(0, total) / (double)pageSize));
+
+    /// <summary>
+    /// The numbers a pager shows: first, last, the current page with two either
+    /// side, and a gap (null) where pages are skipped: 1 … 4 5 6 7 8 … 12.
+    /// A gap never stands in for a single page; that page is shown instead.
+    /// </summary>
     public static List<int?> Items(int page, int count, int around = 2)
     {
         if (count <= 1) return [1];
@@ -31,36 +45,27 @@ public static class Pages
         return items;
     }
 
-    /// <summary>How many pages <paramref name="total"/> items fill, never fewer than one.</summary>
-    public static int Count(int total, int pageSize) => Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
-}
+    /// <summary>A requested page clamped to 1..count; what the jump box feeds.</summary>
+    public static int Clamp(int page, int count) => Math.Clamp(page, 1, Math.Max(1, count));
 
-/// <summary>The daily peak chart's range: a day count, with "All" as a century.</summary>
-public static class Ranges
-{
-    /// <summary>
-    /// "All" as a day count rather than a sentinel, so every caller keeps
-    /// subtracting days and there is no special case to forget.
-    /// </summary>
-    public const int AllDays = 36500;
+    /// <summary>The rows a page shows, 1-indexed and inclusive.</summary>
+    public static (int From, int To) Range(int page, int total, int pageSize = PageSize)
+    {
+        if (total <= 0) return (0, 0);
+        var current = Clamp(page, Count(total, pageSize));
+        return ((current - 1) * pageSize + 1, Math.Min(current * pageSize, total));
+    }
 
-    /// <summary>
-    /// Offered in the chart's dropdown. No "Today": the page already shows
-    /// today's fastest seconds, and a one-day chart is a single pair of bars.
-    /// </summary>
-    public static readonly int[] Offered = [7, 30, 90, AllDays];
+    /// <summary>"Showing 51-100 of 312 rows", or "No rows".</summary>
+    public static string RangeSentence(int page, int total, string noun = "rows", int pageSize = PageSize)
+    {
+        if (total <= 0) return $"No {noun}";
+        var (from, to) = Range(page, total, pageSize);
+        return $"Showing {from:N0}-{to:N0} of {total:N0} {noun}";
+    }
 
-    /// <summary>
-    /// A month, not all history: a week is too short to show a change in what
-    /// the connection can do, and a step down reads as a few quiet days until
-    /// there are weeks on either side of it.
-    /// </summary>
-    public const int Default = 30;
-
-    public static string Label(int days) => days == AllDays ? "All days" : $"{days} days";
-
-    public static int Parse(int days) => Offered.Contains(days) ? days : Default;
-
-    /// <summary>The first local date the range covers, ending today.</summary>
-    public static DateTime From(int days, DateTime today) => today.Date.AddDays(-(days - 1));
+    /// <summary>Newest / Newer / Older / Oldest on a newest-first log; First / Prev / Next / Last otherwise.</summary>
+    public static PagerWords Words(PageOrder order) => order == PageOrder.Time
+        ? new PagerWords("Newest", "Newer", "Older", "Oldest")
+        : new PagerWords("First", "Prev", "Next", "Last");
 }

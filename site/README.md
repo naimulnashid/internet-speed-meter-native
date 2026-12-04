@@ -20,7 +20,7 @@ speed test on the page is simulated: it downloads nothing. The Connection
 card shows documentation values only (203.0.113.0/24, AS64500), the same ones
 the app's screenshots use.
 
-The app screenshots come from `docs/screenshots/`, which `tools\Snapshot.ps1`
+The app screenshots come from `docs/screenshots/`, which `scripts\Snapshot.ps1`
 regenerates; the hero (and the hidden tour) show the Speed and Test captures
 matching the page's theme. The build copies them in, the app icon as the favicon, and
 `docs/social-preview.png` (the repository's social card) as the link

@@ -8,7 +8,7 @@ using SpeedMeter.Core;
 using SpeedMeter.Core.View;
 using Windows.Foundation;
 
-namespace SpeedMeter.App.Charts;
+namespace SpeedMeter.App.Charting;
 
 /// <summary>
 /// The speedometer for the live rate during a test.
@@ -38,8 +38,8 @@ public sealed class Gauge : Grid
     private readonly Microsoft.UI.Xaml.Shapes.Path _value = new() { StrokeThickness = 14, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
     private readonly Line _needle = new() { StrokeThickness = 3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, X1 = Cx + 12, Y1 = Cy + 10 };
     private readonly Ellipse _hub = new() { Width = 14, Height = 14, StrokeThickness = 2.5 };
-    private readonly TextBlock _number = Ui.Text("0", 30, 650, Palette.TextBrush, numeric: true, selectable: false);
-    private readonly TextBlock _unit = Ui.Text("", 12, 600, Palette.TextMutedBrush, selectable: false);
+    private readonly TextBlock _number = Ui.Text("0", TextStyle.H1, 650, OnyxTheme.TextBrush, numeric: true, selectable: false);
+    private readonly TextBlock _unit = Unit();
     private double _target;
     private double _shown;
     private bool _up;
@@ -55,14 +55,14 @@ public sealed class Gauge : Grid
         var box = new Viewbox { Child = _canvas, Stretch = Stretch.Uniform };
         Children.Add(box);
         // The viewBox is sized around the tick LABELS, not the dial: they sit
-        // outside it at radius 118 and overhang every side.
+        // outside it at radius 128 and overhang every side.
         var layer = new Canvas { RenderTransform = new TranslateTransform { X = 12, Y = 10 } };
         _canvas.Children.Add(layer);
 
         // A visible groove: on a near-black card the dial needs a body, or the
         // needle and the arc are marks floating in a box.
-        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = Arc(1), Stroke = Palette.BorderBrightBrush, StrokeThickness = 14, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
-        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = Arc(1), Stroke = Palette.TextFaintBrush, StrokeThickness = 1, Opacity = 0.35 });
+        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = Arc(1), Stroke = OnyxTheme.BorderStrongBrush, StrokeThickness = 14, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = Arc(1), Stroke = OnyxTheme.TextFaintBrush, StrokeThickness = 1, Opacity = 0.35 });
 
         foreach (var decade in new[] { 1e4, 1e5, 1e6, 1e7 })
         {
@@ -71,7 +71,7 @@ public sealed class Gauge : Grid
                 var a = StartAngle + Sweep * Fraction(minor);
                 var (ix, iy) = PointAt(a, R - 6);
                 var (ox, oy) = PointAt(a, R + 6);
-                layer.Children.Add(new Line { X1 = ix, Y1 = iy, X2 = ox, Y2 = oy, Stroke = Palette.TextFaintBrush, StrokeThickness = 1, Opacity = 0.55 });
+                layer.Children.Add(new Line { X1 = ix, Y1 = iy, X2 = ox, Y2 = oy, Stroke = OnyxTheme.TextFaintBrush, StrokeThickness = 1, Opacity = 0.55 });
             }
         }
 
@@ -82,9 +82,9 @@ public sealed class Gauge : Grid
             var a = StartAngle + Sweep * Fraction(tick);
             var (ix, iy) = PointAt(a, R - 12);
             var (ox, oy) = PointAt(a, R + 12);
-            var (lx, ly) = PointAt(a, R + 26);
-            layer.Children.Add(new Line { X1 = ix, Y1 = iy, X2 = ox, Y2 = oy, Stroke = Palette.TextFaintBrush, StrokeThickness = 1.5 });
-            ChartKit.Label(layer, Format.RateTick(tick, units), lx, ly, 0, 9);
+            var (lx, ly) = PointAt(a, R + 36);
+            layer.Children.Add(new Line { X1 = ix, Y1 = iy, X2 = ox, Y2 = oy, Stroke = OnyxTheme.TextFaintBrush, StrokeThickness = 1.5 });
+            ChartKit.Label(layer, Format.RateTick(tick, units), lx, ly, 0, TextStyle.Caption);
         }
 
         // The needle and hub are drawn in the layer's own coordinates.
@@ -93,11 +93,11 @@ public sealed class Gauge : Grid
         layer.Children.Add(_needle);
         Canvas.SetLeft(_hub, Cx - 7);
         Canvas.SetTop(_hub, Cy - 7);
-        _hub.Fill = Palette.SurfaceBrush;
+        _hub.Fill = OnyxTheme.SurfaceBrush;
         layer.Children.Add(_hub);
 
-        Center(layer, _number, Cy + 40);
-        Center(layer, _unit, Cy + 62);
+        Center(layer, _number, Cy + 42);
+        Center(layer, _unit, Cy + 68);
         Paint();
         Unloaded += (_, _) => StopAnimating();
     }
@@ -151,7 +151,7 @@ public sealed class Gauge : Grid
     {
         // A skeleton's dial stays the neutral shape it was turned into.
         if (Views.Skeleton.Contains(this)) return;
-        var brush = _up ? Palette.UpBrush : Palette.DownBrush;
+        var brush = _up ? Directions.UpBrush : Directions.DownBrush;
         var f = Fraction(_shown);
         // Omitted at rest rather than drawn as a zero-length arc, which a round
         // cap turns into a dot at the start of an idle dial.
@@ -195,6 +195,14 @@ public sealed class Gauge : Grid
             SweepDirection = SweepDirection.Clockwise,
         });
         return new PathGeometry { Figures = { figure } };
+    }
+
+    /// <summary>The unit under the readout, a fraction of the readout's size as every unit beside a figure is.</summary>
+    private static TextBlock Unit()
+    {
+        var unit = Ui.Text("", TextStyle.H1, 600, OnyxTheme.TextDimBrush, selectable: false);
+        unit.FontSize = OnyxText.Size(TextStyle.H1) * 0.42;
+        return unit;
     }
 
     private static void Center(Canvas layer, TextBlock text, double y)

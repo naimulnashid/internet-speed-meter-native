@@ -4,7 +4,7 @@
 
   <!--
     The source of the app's mark: app.ico beside it is rendered from this file
-    by tools/make-icon.cs, and the title bar draws it directly. The same mark
+    by scripts/make-icon.cs, and the title bar draws it directly. The same mark
     the C# meter and its web dashboard carried: green down, amber up.
   -->
 

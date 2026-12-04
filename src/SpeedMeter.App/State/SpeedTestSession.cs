@@ -1,5 +1,5 @@
 using Microsoft.UI.Dispatching;
-using SpeedMeter.App.Charts;
+using SpeedMeter.App.Charting;
 using SpeedMeter.Core.SpeedTest;
 using SpeedMeter.Core.View;
 

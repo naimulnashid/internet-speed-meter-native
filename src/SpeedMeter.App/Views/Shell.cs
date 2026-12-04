@@ -28,10 +28,10 @@ public static class Shell
         var dialog = new ContentDialog
         {
             Title = title,
-            Content = Ui.Paragraph(message, 14.5, Palette.TextMutedBrush),
+            Content = Ui.Paragraph(message, OnyxTheme.TextDimBrush),
             CloseButtonText = "OK",
             XamlRoot = window.Content.XamlRoot,
-            RequestedTheme = Palette.IsLight ? ElementTheme.Light : ElementTheme.Dark,
+            RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark,
         };
         await dialog.ShowAsync();
     }

@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using SpeedMeter.App.Charts;
+using SpeedMeter.App.Charting;
 using SpeedMeter.App.Theme;
 using SpeedMeter.Core;
 using SpeedMeter.Core.History;
@@ -80,19 +80,19 @@ public sealed class SpeedPage(PageContext ctx) : IPage
 
         static string When(Peak peak) => peak.AtUtc is { } at ? Format.Stamp(at) : "never observed";
         page.Children.Add(Parts.Grid(215,
-            Parts.FigureCard("Today's fastest second down", Parts.RateValue(data.TodayDown.BytesPerSecond, data.Units, Palette.DownBrush), [When(data.TodayDown)], 0),
-            Parts.FigureCard("Today's fastest second up", Parts.RateValue(data.TodayUp.BytesPerSecond, data.Units, Palette.UpBrush), [When(data.TodayUp)], 60),
-            Parts.FigureCard("Fastest second down", Parts.RateValue(data.BestDown.BytesPerSecond, data.Units, Palette.DownBrush), [When(data.BestDown)], 120),
-            Parts.FigureCard("Fastest second up", Parts.RateValue(data.BestUp.BytesPerSecond, data.Units, Palette.UpBrush), [When(data.BestUp)], 180)));
+            Parts.FigureCard("Today's fastest second down", Parts.RateValue(data.TodayDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.TodayDown)], 0),
+            Parts.FigureCard("Today's fastest second up", Parts.RateValue(data.TodayUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.TodayUp)], 60),
+            Parts.FigureCard("Fastest second down", Parts.RateValue(data.BestDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.BestDown)], 120),
+            Parts.FigureCard("Fastest second up", Parts.RateValue(data.BestUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.BestUp)], 180)));
 
         // The second row ends with how much history the figures stand on.
         var sustained = data.Sustained ?? [];
         var record = Parts.FigureCard("On record",
-            Parts.Figure(Format.Count(data.DaysRecorded), data.DaysRecorded == 1 ? "day" : "days", size: 32),
-            [$"since {Format.DayLong(data.FirstDay.Value)}", "recorded at the adapter once a second"], sustained.Count * 60);
+            Parts.Figure(Format.Count(data.DaysRecorded), data.DaysRecorded == 1 ? "day" : "days"),
+            [$"since {Format.Day(data.FirstDay.Value)}"], sustained.Count * 60);
         page.Children.Add(Parts.Grid(215, [.. sustained.Select((s, i) => Parts.FigureCard(
             $"Best sustained {(s.WindowSeconds < 60 ? $"{s.WindowSeconds} s" : $"{s.WindowSeconds / 60} min")}",
-            Parts.RateValue(s.BytesPerSecond, data.Units, Palette.DownBrush, 32),
+            Parts.RateValue(s.BytesPerSecond, data.Units, Directions.DownBrush),
             [s.StartUtc is { } at ? Format.Stamp(at) : "no unbroken window that long"], i * 60)), record]));
 
         if (data.Sustained is null)
@@ -103,15 +103,12 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         }
 
         page.Children.Add(DailyPanel(data));
-
-        page.Children.Add(Parts.Note("These are observed speeds, not a line rate.",
-            "The meter records only what actually crossed the adapter, so a peak is the fastest thing that happened to run - never proof the connection could not go faster. For what it can do, run a speed test."));
         return page;
     }
 
     private Border DailyPanel(SpeedData data)
     {
-        var range = new ComboBox { MinWidth = 130, FontFamily = Fonts.Sans, FontSize = 14.5 };
+        var range = new ComboBox { MinWidth = 130, FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(range, "Days shown");
         foreach (var days in Ranges.Offered) range.Items.Add(new ComboBoxItem { Content = Ranges.Label(days), Tag = days });
         range.SelectedIndex = Array.IndexOf(Ranges.Offered, data.RangeDays);
@@ -126,13 +123,13 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         var body = new StackPanel();
         if (data.Days.All(d => d.Stats is null))
         {
-            body.Children.Add(Ui.Text("Nothing recorded in this window. Pick a longer range.", 15, 400, Palette.TextMutedBrush, wrap: true));
+            body.Children.Add(Ui.Text("Nothing recorded in this window. Pick a longer range.", TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
         }
         else
         {
-            body.Children.Add(new DailyPeakChart(data.Days, data.Units));
+            body.Children.Add(new DailyPeakChart(data.Days, data.Units, animate: !Motion.Quiet));
             body.Children.Add(Parts.Legend());
         }
-        return Ui.Panel("Daily peak", "The fastest single second each day.", range, body);
+        return Ui.Panel("Daily peak", null, range, body);
     }
 }

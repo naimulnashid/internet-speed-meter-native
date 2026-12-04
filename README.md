@@ -26,7 +26,7 @@ the last minute as a graph, and this session's totals.
 
 ![The details panel, on a dark and a light taskbar](docs/screenshots/flyout.webp)
 
-**The dashboard.** Double-click, or pick *Open dashboard*, for the window:
+**The dashboard.** Double-click, or pick *Open Internet Speed Meter*, for the window:
 
 - **Speed**: the fastest second today and ever, each way; the best sustained
   10 s, 1 min and 5 min download averages; and the fastest second of every
@@ -73,7 +73,7 @@ powershell -ExecutionPolicy Bypass -File .\Install.ps1
 **From source** (needs the .NET 10 SDK):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 ```
 
 Either way it installs to `%LOCALAPPDATA%\Programs\Internet Speed Meter`
@@ -95,8 +95,8 @@ Re-running the installer otherwise keeps the folders it has.
 | | |
 |---|---|
 | Click the taskbar numbers or the tray icon | details panel |
-| Double-click either, or *Open dashboard* | the dashboard |
-| Right-click either | the menu: what to show and where, adapter, units, icon layout, start with Windows, exit |
+| Double-click either, or *Open Internet Speed Meter* | the dashboard |
+| Right-click either | the menu: open, run a speed test, what to show and where, adapter, units, icon layout, start at login, exit |
 | The dashboard's ⚙ menu | theme, units, notifications, zoom, export history as CSV, open the history folder, exit |
 
 Closing the dashboard leaves the meter running. *Exit*, from either menu,
@@ -167,7 +167,7 @@ dotnet test --project tests\SpeedMeter.Core.Tests\SpeedMeter.Core.Tests.csproj
 statistics, the speed test. `src\SpeedMeter.App` is the app: the meter
 (WinForms, in `Meter\`) and the dashboard (WinUI 3). The screenshots here are
 of invented data (`speedmeter demo-data demo-data`), rendered by
-`tools\Snapshot.ps1`. `node site/build.mjs` builds the
+`scripts\Snapshot.ps1`. `node site/build.mjs` builds the
 [project site](https://internet-speed-meter-native-site.vercel.app/), a page
 with every chart drawn live (see [site/README.md](site/README.md)).
 

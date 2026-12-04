@@ -7,7 +7,7 @@ using SpeedMeter.Core.History;
 using SpeedMeter.Core.View;
 using Windows.Foundation;
 
-namespace SpeedMeter.App.Charts;
+namespace SpeedMeter.App.Charting;
 
 /// <summary>
 /// The fastest second of each day, down and up SIDE BY SIDE rather than
@@ -44,12 +44,12 @@ public sealed class DailyPeakChart : ChartSurface
         var plotW = Math.Max(1, plotRight - plotLeft);
 
         var peak = _days.Count == 0 ? 0 : _days.Max(d => d.Stats is { } s ? Math.Max(s.Down.BytesPerSecond, s.Up.BytesPerSecond) : 0);
-        var top = Axes.RateGrid(Canvas, peak, _units, plotLeft, plotRight, Top, _plotBottom);
+        var top = Axes.RateGrid(Plot, peak, _units, plotLeft, plotRight, Top, _plotBottom);
         double Y(double v) => _plotBottom - (top > 0 ? v / top : 0) * (_plotBottom - Top);
 
-        _wash = new Rectangle { Fill = Theme.Palette.HoverWashBrush, Visibility = Visibility.Collapsed, Height = _plotBottom - Top };
+        _wash = new Rectangle { Fill = OnyxTheme.ChartCursorBrush, Visibility = Visibility.Collapsed, Height = _plotBottom - Top };
         Canvas.SetTop(_wash, Top);
-        Canvas.Children.Add(_wash);
+        Plot.Children.Add(_wash);
 
         var n = _days.Count;
         var band = plotW / Math.Max(1, n);
@@ -65,19 +65,19 @@ public sealed class DailyPeakChart : ChartSurface
             centres.Add(x + band / 2);
             if (_days[i].Stats is not { } s) continue;
             var left = x + (band - pairW) / 2;
-            AddBar(layer, left, barW, Y(s.Down.BytesPerSecond), Theme.Palette.DownBrush);
-            AddBar(layer, left + pairW - barW, barW, Y(s.Up.BytesPerSecond), Theme.Palette.UpBrush);
+            AddBar(layer, left, barW, Y(s.Down.BytesPerSecond), Directions.DownBrush);
+            AddBar(layer, left + pairW - barW, barW, Y(s.Up.BytesPerSecond), Directions.UpBrush);
         }
-        Canvas.Children.Add(layer);
-        Axes.CategoryLabels(Canvas, _days.Select(d => Format.DayShort(d.Day)).ToList(), centres, _plotBottom + 6 + 11, W);
-        if (animate) Axes.GrowUp(layer, _plotBottom);
+        Plot.Children.Add(layer);
+        ChartKit.CategoryLabels(Plot, _days.Select(d => Format.DayShort(d.Day)).ToList(), centres, _plotBottom + 6 + 11, 0, W);
+        if (animate) ChartKit.GrowUp(layer, _plotBottom);
     }
 
     private void AddBar(Canvas layer, double x, double width, double y, Microsoft.UI.Xaml.Media.Brush fill)
     {
         var height = _plotBottom - y;
         if (height <= 0.2) return;
-        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = Axes.RoundedTop(new Rect(x, y, width, height), Math.Min(3, width / 2)), Fill = fill });
+        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = ChartKit.RoundedTop(new Rect(x, y, width, height), Math.Min(3, width / 2)), Fill = fill });
     }
 
     protected override void OnHover(Point at)
@@ -94,20 +94,18 @@ public sealed class DailyPeakChart : ChartSurface
         _wash.Visibility = Visibility.Visible;
 
         var (day, stats) = _days[index];
-        var body = ChartTooltip.Stack();
-        body.Children.Add(ChartTooltip.Title(Format.DayLong(day)));
         if (stats is null)
         {
-            body.Children.Add(Ui.Text("Nothing recorded", 14, 400, Theme.Palette.TextMutedBrush));
+            Tooltip.Show(at, Format.DayLong(day), note: "Not recorded");
+            return;
         }
-        else
-        {
-            body.Children.Add(ChartTooltip.Row(Theme.Palette.Down, "Peak down", Format.Rate(stats.Down.BytesPerSecond, _units)));
-            body.Children.Add(ChartTooltip.Row(Theme.Palette.Up, "Peak up", Format.Rate(stats.Up.BytesPerSecond, _units)));
-            body.Children.Add(ChartTooltip.Muted($"Moved {Format.Bytes(stats.DownBytes)} down · {Format.Bytes(stats.UpBytes)} up", 6, 13));
-            body.Children.Add(ChartTooltip.Muted($"Recorded {Format.Duration(TimeSpan.FromSeconds(stats.Seconds))}", 2, 13));
-        }
-        Tooltip.Show(body, at);
+        Tooltip.Show(at, Format.DayLong(day), rows:
+        [
+            new TooltipRow("↓ Peak", Format.Rate(stats.Down.BytesPerSecond, _units), Swatch: Directions.Down),
+            new TooltipRow("↑ Peak", Format.Rate(stats.Up.BytesPerSecond, _units), Swatch: Directions.Up),
+            new TooltipRow("↓ Moved", Format.Bytes(stats.DownBytes)),
+            new TooltipRow("↑ Moved", Format.Bytes(stats.UpBytes)),
+        ], note: $"Recorded {Format.Duration(TimeSpan.FromSeconds(stats.Seconds))}");
     }
 
     protected override void ClearHover()
