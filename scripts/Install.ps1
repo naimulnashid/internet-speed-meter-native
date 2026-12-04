@@ -18,7 +18,7 @@
      and says when the folder already holds a history (which then carries
      on). -HistoryFolder and -RawFolder answer without asking, and also move
      an existing install's folders (the files already there are not moved).
-  5. Starts it with Windows (straight to the tray), through the per-user Run
+  5. Starts it at login (straight to the tray), through the per-user Run
      entry the C# meter used - so this REPLACES that meter's entry rather
      than adding a second meter. -NoStartup skips this.
   6. Starts it, unless -NoLaunch. If the older meter is running, the app
@@ -207,7 +207,7 @@ if (-not $NoStartup) {
   $previous = (Get-ItemProperty -Path $runKey -Name 'InternetSpeedMeter' -ErrorAction SilentlyContinue).InternetSpeedMeter
   New-ItemProperty -Path $runKey -Name 'InternetSpeedMeter' -Value "`"$exe`" --tray" -PropertyType String -Force | Out-Null
   if ($previous -and $previous -notlike "*$exe*") { Write-Host "Start at login now starts this app instead of $previous" }
-  else { Write-Host 'Starts with Windows (turn it off from the tray menu or Task Manager).' }
+  else { Write-Host 'Starts at login (turn it off from the tray menu or Task Manager).' }
 }
 
 Write-Host ("Installed to {0} ({1:N0} MB) with a Start menu shortcut and an Installed apps entry." -f $target, ($bytes / 1MB)) -ForegroundColor Green
