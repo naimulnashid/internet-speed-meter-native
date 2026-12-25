@@ -8,7 +8,7 @@ namespace SpeedMeter.App.Meter;
 
 /// <summary>
 /// The tray menu in the app's light or dark theme, from Onyx's palette: a
-/// popover with a strong edge, hover in surface-hover, ticks in the accent.
+/// popover with a strong edge, hover in hover-fill, ticks in the accent.
 /// </summary>
 /// <remarks>
 /// Onyx's tray reference (TrayHost, MenuTheme) themes a Win32 menu through
@@ -86,22 +86,31 @@ internal static class MenuStyle
 
     private sealed class Colours(OnyxPalette p) : ProfessionalColorTable
     {
+        // Solid: WinForms paints an item's border over its fill, and a see-through one would show twice.
+        private readonly Color _hover = Over(p.Popover, p.HoverFill);
+
+        private static Color Over(Color ground, Color fill)
+        {
+            int Blend(int below, int above) => (int)Math.Round(below + (above - below) * fill.A / 255.0);
+            return Color.FromArgb(Blend(ground.R, fill.R), Blend(ground.G, fill.G), Blend(ground.B, fill.B));
+        }
+
         public override Color ToolStripDropDownBackground => p.Popover;
         public override Color ImageMarginGradientBegin => p.Popover;
         public override Color ImageMarginGradientMiddle => p.Popover;
         public override Color ImageMarginGradientEnd => p.Popover;
         public override Color MenuBorder => p.BorderStrong;
-        public override Color MenuItemBorder => p.SurfaceHover;
-        public override Color MenuItemSelected => p.SurfaceHover;
-        public override Color MenuItemSelectedGradientBegin => p.SurfaceHover;
-        public override Color MenuItemSelectedGradientEnd => p.SurfaceHover;
-        public override Color MenuItemPressedGradientBegin => p.SurfaceHover;
-        public override Color MenuItemPressedGradientEnd => p.SurfaceHover;
+        public override Color MenuItemBorder => _hover;
+        public override Color MenuItemSelected => _hover;
+        public override Color MenuItemSelectedGradientBegin => _hover;
+        public override Color MenuItemSelectedGradientEnd => _hover;
+        public override Color MenuItemPressedGradientBegin => _hover;
+        public override Color MenuItemPressedGradientEnd => _hover;
         public override Color SeparatorDark => p.Border;
         public override Color SeparatorLight => p.Popover;
         public override Color CheckBackground => p.Popover;
-        public override Color CheckSelectedBackground => p.SurfaceHover;
-        public override Color CheckPressedBackground => p.SurfaceHover;
-        public override Color ButtonSelectedBorder => p.SurfaceHover;
+        public override Color CheckSelectedBackground => _hover;
+        public override Color CheckPressedBackground => _hover;
+        public override Color ButtonSelectedBorder => _hover;
     }
 }

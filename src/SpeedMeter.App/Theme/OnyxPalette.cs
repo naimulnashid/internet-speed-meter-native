@@ -4,7 +4,7 @@ using System.Drawing;
 
 namespace SpeedMeter.App.Theme
 {
-    public enum OnyxAccent { Blue, Green, Violet, Teal }
+    public enum OnyxAccent { Blue, Green, Violet, Teal, Crimson }
 
     public sealed class OnyxPalette
     {
@@ -12,6 +12,7 @@ namespace SpeedMeter.App.Theme
         public Color Canvas;
         public Color Surface;
         public Color SurfaceHover;
+        public Color HoverFill;
         public Color SurfaceInset;
         public Color Popover;
         public Color Border;
@@ -44,6 +45,12 @@ namespace SpeedMeter.App.Theme
         public Color OnAccentTeal;
         public Color AccentTealDim;
         public Color AccentTealGlow;
+        public Color AccentCrimson;
+        public Color AccentCrimsonBright;
+        public Color AccentCrimsonFill;
+        public Color OnAccentCrimson;
+        public Color AccentCrimsonDim;
+        public Color AccentCrimsonGlow;
         public Color Accent;
         public Color AccentBright;
         public Color AccentFill;
@@ -85,6 +92,7 @@ namespace SpeedMeter.App.Theme
             Canvas = Color.FromArgb(255, 0, 0, 0),
             Surface = Color.FromArgb(255, 10, 10, 11),
             SurfaceHover = Color.FromArgb(255, 17, 17, 20),
+            HoverFill = Color.FromArgb(26, 255, 255, 255),
             SurfaceInset = Color.FromArgb(255, 8, 8, 10),
             Popover = Color.FromArgb(255, 19, 19, 23),
             Border = Color.FromArgb(255, 30, 30, 34),
@@ -117,6 +125,12 @@ namespace SpeedMeter.App.Theme
             OnAccentTeal = Color.FromArgb(255, 4, 33, 29),
             AccentTealDim = Color.FromArgb(41, 45, 212, 191),
             AccentTealGlow = Color.FromArgb(71, 45, 212, 191),
+            AccentCrimson = Color.FromArgb(255, 224, 86, 106),
+            AccentCrimsonBright = Color.FromArgb(255, 239, 128, 144),
+            AccentCrimsonFill = Color.FromArgb(255, 168, 50, 70),
+            OnAccentCrimson = Color.FromArgb(255, 255, 255, 255),
+            AccentCrimsonDim = Color.FromArgb(41, 224, 86, 106),
+            AccentCrimsonGlow = Color.FromArgb(71, 224, 86, 106),
             Accent = Color.FromArgb(255, 47, 128, 237),
             AccentBright = Color.FromArgb(255, 77, 151, 255),
             AccentFill = Color.FromArgb(255, 21, 112, 235),
@@ -159,6 +173,7 @@ namespace SpeedMeter.App.Theme
             Canvas = Color.FromArgb(255, 230, 230, 234),
             Surface = Color.FromArgb(255, 255, 255, 255),
             SurfaceHover = Color.FromArgb(255, 236, 239, 244),
+            HoverFill = Color.FromArgb(28, 22, 23, 26),
             SurfaceInset = Color.FromArgb(255, 238, 240, 243),
             Popover = Color.FromArgb(255, 255, 255, 255),
             Border = Color.FromArgb(255, 227, 229, 234),
@@ -191,6 +206,12 @@ namespace SpeedMeter.App.Theme
             OnAccentTeal = Color.FromArgb(255, 255, 255, 255),
             AccentTealDim = Color.FromArgb(26, 0, 117, 106),
             AccentTealGlow = Color.FromArgb(61, 0, 117, 106),
+            AccentCrimson = Color.FromArgb(255, 168, 50, 70),
+            AccentCrimsonBright = Color.FromArgb(255, 140, 38, 57),
+            AccentCrimsonFill = Color.FromArgb(255, 168, 50, 70),
+            OnAccentCrimson = Color.FromArgb(255, 255, 255, 255),
+            AccentCrimsonDim = Color.FromArgb(26, 168, 50, 70),
+            AccentCrimsonGlow = Color.FromArgb(61, 168, 50, 70),
             Accent = Color.FromArgb(255, 22, 100, 217),
             AccentBright = Color.FromArgb(255, 15, 91, 196),
             AccentFill = Color.FromArgb(255, 22, 100, 217),
@@ -269,6 +290,14 @@ namespace SpeedMeter.App.Theme
                     p.OnAccent = OnAccentTeal;
                     p.AccentDim = AccentTealDim;
                     p.AccentGlow = AccentTealGlow;
+                    break;
+                case OnyxAccent.Crimson:
+                    p.Accent = AccentCrimson;
+                    p.AccentBright = AccentCrimsonBright;
+                    p.AccentFill = AccentCrimsonFill;
+                    p.OnAccent = OnAccentCrimson;
+                    p.AccentDim = AccentCrimsonDim;
+                    p.AccentGlow = AccentCrimsonGlow;
                     break;
             }
             p.FocusRing = p.Accent;

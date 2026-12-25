@@ -113,7 +113,7 @@ public sealed class DataTable
         Grid.SetRow(wash, row);
         Grid.SetColumnSpan(wash, _columns.Count);
         _grid.Children.Add(wash);
-        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = OnyxTheme.SurfaceHoverBrush;
+        void Lit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = OnyxTheme.HoverFillBrush;
         void Unlit(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => wash.Background = OnyxTheme.TransparentBrush;
         wash.PointerEntered += Lit;
         wash.PointerExited += Unlit;

@@ -29,6 +29,9 @@ public static class OnyxTheme
     public static bool IsLight { get; private set; }
     public static OnyxAccent Accent { get; private set; } = OnyxAccent.Blue;
 
+    /// <summary>The accent of the scope shown, in a product that gives each source its own; null otherwise.</summary>
+    public static OnyxScopeAccent? Scope { get; private set; }
+
     /// <summary>Raised after <see cref="Apply"/> changed the theme or the accent.</summary>
     public static event Action? Changed;
 
@@ -56,12 +59,13 @@ public static class OnyxTheme
     public static Color Tint(Color color) => Mix(SurfaceColor, color, 0.52);
 
     public static Color SurfaceColor => From(_p.Surface);
-    public static Color AccentColor => From(_p.Accent);
+    public static Color AccentColor => Scope is { } s ? (IsLight ? s.Light : s.Dark).Accent : From(_p.Accent);
     public static Color SeriesOtherColor => From(_p.SeriesOther);
 
     public static readonly SolidColorBrush CanvasBrush = new();
     public static readonly SolidColorBrush SurfaceBrush = new();
     public static readonly SolidColorBrush SurfaceHoverBrush = new();
+    public static readonly SolidColorBrush HoverFillBrush = new();
     public static readonly SolidColorBrush SurfaceInsetBrush = new();
     public static readonly SolidColorBrush PopoverBrush = new();
     public static readonly SolidColorBrush BorderBrush = new();
@@ -106,10 +110,28 @@ public static class OnyxTheme
     /// <summary>Switches theme or accent. UI thread only.</summary>
     public static void Apply(bool light, OnyxAccent accent = OnyxAccent.Blue)
     {
-        if (light == IsLight && accent == Accent) return;
+        if (light == IsLight && accent == Accent && Scope is null) return;
         IsLight = light;
         Accent = accent;
+        Scope = null;
         _p = OnyxPalette.For(!light, accent);
+        Paint();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Switches theme and points the accent roles and the heat ramp at one
+    /// scope of a multi-source product: Claude Code and Codex, a laptop and a
+    /// phone (rulebook: ui, "Foundations" 3). Everything else stays the
+    /// tokens'. The scope carries both themes' values, so a later theme
+    /// switch through this method keeps it. UI thread only.
+    /// </summary>
+    public static void Apply(bool light, OnyxScopeAccent scope)
+    {
+        if (light == IsLight && ReferenceEquals(scope, Scope)) return;
+        IsLight = light;
+        Scope = scope;
+        _p = OnyxPalette.For(!light, Accent);
         Paint();
         Changed?.Invoke();
     }
@@ -119,6 +141,7 @@ public static class OnyxTheme
         CanvasBrush.Color = From(_p.Canvas);
         SurfaceBrush.Color = From(_p.Surface);
         SurfaceHoverBrush.Color = From(_p.SurfaceHover);
+        HoverFillBrush.Color = From(_p.HoverFill);
         SurfaceInsetBrush.Color = From(_p.SurfaceInset);
         PopoverBrush.Color = From(_p.Popover);
         BorderBrush.Color = From(_p.Border);
@@ -148,8 +171,33 @@ public static class OnyxTheme
         HeatNoneRingBrush.Color = From(_p.HmNoneRing);
         System.Drawing.Color[] heat = [_p.Hm0, _p.Hm1, _p.Hm2, _p.Hm3, _p.Hm4, _p.Hm5];
         for (var i = 0; i < Heat.Length; i++) Heat[i].Color = From(heat[i]);
+
+        if (Scope is not { } scope) return;
+        var c = IsLight ? scope.Light : scope.Dark;
+        AccentBrush.Color = c.Accent;
+        AccentBrightBrush.Color = c.Bright;
+        AccentFillBrush.Color = c.Fill;
+        OnAccentBrush.Color = c.OnAccent;
+        AccentDimBrush.Color = c.Dim;
+        AccentGlowBrush.Color = c.Glow;
+        FocusRingBrush.Color = c.Accent;
+        for (var i = 0; i < Heat.Length; i++) Heat[i].Color = c.Heat[i];
     }
 }
+
+/// <summary>
+/// One scope's accent in both themes, for <see cref="OnyxTheme.Apply(bool, OnyxScopeAccent)"/>.
+/// Keep one instance per scope: the same instance passed again is no change.
+/// </summary>
+public sealed record OnyxScopeAccent(OnyxScopeColors Dark, OnyxScopeColors Light);
+
+/// <summary>
+/// The six accent roles and the six heat steps (<c>hm-0</c> to <c>hm-5</c>)
+/// of one scope in one theme. Measured like a registry hue: the accent as
+/// text 4.5:1 on <c>surface</c>, heat steps 1 and up 3:1 (rulebook: tokens,
+/// "Colour roles").
+/// </summary>
+public sealed record OnyxScopeColors(Color Accent, Color Bright, Color Fill, Color OnAccent, Color Dim, Color Glow, IReadOnlyList<Color> Heat);
 
 /// <summary>Geist, bundled in <c>Assets/Fonts</c> (SIL Open Font License), so nothing is fetched.</summary>
 public static class OnyxFonts
@@ -172,6 +220,25 @@ public static class OnyxMotion
             try { return Settings.AnimationsEnabled; }
             catch { return true; }
         }
+    }
+}
+
+/// <summary>
+/// The pointer over an element (rulebook: ui, "Cursor"): the hand over
+/// anything that acts as a button or a link. WinUI keeps
+/// <c>ProtectedCursor</c> protected, so a control built by composition rather
+/// than subclassing sets it through reflection. Selectable text keeps its
+/// I-beam over the text itself.
+/// </summary>
+public static class OnyxCursor
+{
+    private static readonly System.Reflection.PropertyInfo? Cursor =
+        typeof(UIElement).GetProperty("ProtectedCursor", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+    public static T Hand<T>(T element) where T : UIElement
+    {
+        Cursor?.SetValue(element, Microsoft.UI.Input.InputSystemCursor.Create(Microsoft.UI.Input.InputSystemCursorShape.Hand));
+        return element;
     }
 }
 

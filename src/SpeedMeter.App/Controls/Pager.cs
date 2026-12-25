@@ -35,8 +35,8 @@ public static class OnyxChip
             BorderBrush = edge,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        chip.Resources["ButtonBackgroundPointerOver"] = active ? fill : OnyxTheme.SurfaceHoverBrush;
-        chip.Resources["ButtonBackgroundPressed"] = active ? fill : OnyxTheme.SurfaceHoverBrush;
+        chip.Resources["ButtonBackgroundPointerOver"] = active ? fill : OnyxTheme.HoverFillBrush;
+        chip.Resources["ButtonBackgroundPressed"] = active ? fill : OnyxTheme.HoverFillBrush;
         chip.Resources["ButtonBorderBrushPointerOver"] = edge;
         chip.Resources["ButtonBorderBrushPressed"] = edge;
         // A step that cannot be taken keeps its shape and is dimmed as a whole
@@ -135,6 +135,8 @@ public sealed class Pager : UserControl
                 chip.MinWidth = 38.4;
                 chip.Padding = new Thickness(8.8, chip.Padding.Top, 8.8, chip.Padding.Bottom);
                 AutomationProperties.SetName(chip, n == Page ? $"Page {n}, current" : $"Page {n}");
+                // The hand on a page that would change something; the shown one is not a link.
+                if (n != Page) OnyxCursor.Hand(chip);
                 chip.Click += (_, _) => Go(n);
                 numbers.Children.Add(chip);
             }
@@ -163,7 +165,11 @@ public sealed class Pager : UserControl
         // Disabled, so it is neither pressed nor reached by Tab.
         chip.IsEnabled = enabled;
         chip.Opacity = enabled ? 1 : 0.35;
-        if (enabled) ToolTipService.SetToolTip(chip, tip);
+        if (enabled)
+        {
+            ToolTipService.SetToolTip(chip, tip);
+            OnyxCursor.Hand(chip);
+        }
         chip.Click += (_, _) => Go(to);
         return chip;
     }
@@ -228,6 +234,7 @@ public sealed class Pager : UserControl
         jump.Children.Add(of);
 
         var go = OnyxChip.Of("Go", small: true);
+        OnyxCursor.Hand(go);
         go.Click += (_, _) => Submit();
         jump.Children.Add(go);
         return jump;

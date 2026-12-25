@@ -49,7 +49,7 @@ internal sealed class MeterPalette
             TextDim = p.TextDim,
             GraphGrid = p.ChartGrid,
             Link = p.AccentBright,
-            HoverBack = p.SurfaceHover,
+            HoverBack = p.HoverFill,
             Danger = p.Danger,
             Popover = p.Popover,
         };
