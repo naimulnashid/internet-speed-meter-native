@@ -14,6 +14,27 @@ public sealed record StackSeries(string Key, string Id, string Name, string? Col
 /// <summary>One day of a stacked timeline. An unrecorded day holds zeros so the bands stay continuous.</summary>
 public sealed record StackDay(string Date, bool Recorded, double Total, IReadOnlyDictionary<string, double> Values);
 
+/// <summary>One weekday's column: <c>Weekday</c> is 0 = Sunday ... 6 = Saturday; <c>Days</c> the recorded days it rests on.</summary>
+public sealed record WeekdayColumn(int Weekday, string Label, string Name, int Days, double Total, double? Average);
+
+/// <summary>One day's value in each of its 24 local hours; <c>Hours</c> is null for a day nothing was recorded.</summary>
+public sealed record HourDay(string Date, IReadOnlyList<double>? Hours);
+
+/// <summary>A block of the day: <c>From</c> is its first hour; <c>Label</c> "08" (its first hour, as the hour chart's axis), <c>Title</c> "08:00 to 12:00".</summary>
+public sealed record TimeBlock(int From, string Label, string Title, double Total, double? Average);
+
+/// <summary>Six blocks of the average recorded day. Draw the chart only when <c>Enough</c>.</summary>
+public sealed record TimeOfDaySummary(IReadOnlyList<TimeBlock> Blocks, int RecordedDays, bool Enough, TimeBlock? Busiest, TimeBlock? Quietest);
+
+/// <summary>One month's column: <c>Month</c> "2026-11", <c>Label</c> "Nov", <c>Title</c> "November 2026"; <c>Days</c> the recorded days.</summary>
+public sealed record MonthColumn(string Month, string Label, string Title, int Days, double Total, double? Average);
+
+/// <summary>The last twelve months. Draw the chart only when <c>Enough</c>.</summary>
+public sealed record MonthSummary(IReadOnlyList<MonthColumn> Columns, bool Enough, MonthColumn? Busiest, MonthColumn? Quietest);
+
+/// <summary>Seven columns, the first day of the week first. Draw the chart only when <c>Enough</c>.</summary>
+public sealed record WeekdaySummary(IReadOnlyList<WeekdayColumn> Columns, int RecordedDays, bool Enough, WeekdayColumn? Busiest, WeekdayColumn? Quietest);
+
 /// <summary>
 /// Arithmetic for the charts (rulebook: components, "Charts"). The same rules
 /// as reference/web/chartRules.ts, held to the same cases, so a day is marked,
@@ -150,6 +171,148 @@ public static class Charts
         }
         return (series, days);
     }
+
+    /// <summary>
+    /// How many recorded days each weekday needs before the chart is drawn:
+    /// one, so the last seven days can be compared (owner, 2026-12-06; it was
+    /// two, which left a 7-day range blank).
+    /// </summary>
+    public const int WeekdayMinDays = 1;
+
+    /// <summary>
+    /// The weekday chart's height and widest bar: it takes a full row, and seven
+    /// uncapped bars come out wide and squat (owner, 2026-12-05).
+    /// </summary>
+    public const double WeekdayHeight = 320, WeekdayBarMax = 56;
+
+    private static readonly string[] WeekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    /// <summary>
+    /// The average day for each weekday, the first day of the week first
+    /// (<paramref name="weekStart"/>: 0 = Sunday ... 6 = Saturday, the house
+    /// default). An average, not a total: a range holds five of some weekdays
+    /// and four of others. The divisor is the RECORDED days of that weekday: a
+    /// recorded quiet day counts, an unrecorded one (null) does not.
+    /// </summary>
+    public static WeekdaySummary WeekdayAverages(IEnumerable<DayPoint> points, int weekStart = 6)
+    {
+        var totals = new double[7];
+        var counts = new int[7];
+        var recorded = 0;
+        foreach (var p in points)
+        {
+            if (p.Value is not { } value) continue;
+            var day = (int)ParseDay(p.Date).DayOfWeek;
+            totals[day] += value;
+            counts[day]++;
+            recorded++;
+        }
+        var columns = Enumerable.Range(0, 7).Select(i =>
+        {
+            var weekday = (weekStart + i) % 7;
+            var name = WeekdayNames[weekday];
+            var days = counts[weekday];
+            return new WeekdayColumn(weekday, name[..3], name, days, totals[weekday], days > 0 ? totals[weekday] / days : null);
+        }).ToList();
+        WeekdayColumn? busiest = null, quietest = null;
+        foreach (var c in columns)
+        {
+            if (c.Average is not { } avg) continue;
+            if (avg > 0 && (busiest is null || avg > busiest.Average)) busiest = c;
+            if (quietest is null || avg < quietest.Average) quietest = c;
+        }
+        return new WeekdaySummary(columns, recorded, columns.All(c => c.Days >= WeekdayMinDays), busiest, quietest);
+    }
+
+    /// <summary>Hours per block of the time-of-day chart: six blocks, to fit half a row beside the weekday chart.</summary>
+    public const int TimeBlockHours = 4;
+
+    /// <summary>How many recorded days the time-of-day chart needs: with fewer, one odd day decides it.</summary>
+    public const int TimeOfDayMinDays = 7;
+
+    /// <summary>
+    /// The average day split into blocks of <see cref="TimeBlockHours"/>. Every
+    /// block is divided by the RECORDED days (Hours not null), a quiet day
+    /// counting, so the six averages add up to the average day.
+    /// </summary>
+    public static TimeOfDaySummary TimeOfDayAverages(IEnumerable<HourDay> days)
+    {
+        var count = 24 / TimeBlockHours;
+        var totals = new double[count];
+        var recorded = 0;
+        foreach (var d in days)
+        {
+            if (d.Hours is not { } hours) continue;
+            recorded++;
+            for (var h = 0; h < Math.Min(24, hours.Count); h++) totals[h / TimeBlockHours] += hours[h];
+        }
+        static string Hh(int h) => (h % 24).ToString("00", CultureInfo.InvariantCulture);
+        var blocks = Enumerable.Range(0, count).Select(i =>
+        {
+            var from = i * TimeBlockHours;
+            var to = from + TimeBlockHours;
+            return new TimeBlock(from, Hh(from), $"{Hh(from)}:00 to {Hh(to)}:00",
+                totals[i], recorded > 0 ? totals[i] / recorded : null);
+        }).ToList();
+        TimeBlock? busiest = null, quietest = null;
+        foreach (var b in blocks)
+        {
+            if (b.Average is not { } avg) continue;
+            if (avg > 0 && (busiest is null || avg > busiest.Average)) busiest = b;
+            if (quietest is null || avg < quietest.Average) quietest = b;
+        }
+        return new TimeOfDaySummary(blocks, recorded, recorded >= TimeOfDayMinDays, busiest, quietest);
+    }
+
+    /// <summary>How many months the month chart shows: a year, so a season repeats once.</summary>
+    public const int MonthsShown = 12;
+
+    /// <summary>How many months need a recorded day before the month chart is drawn.</summary>
+    public const int MonthMin = 2;
+
+    private static readonly string[] MonthNamesLong =
+        ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+    /// <summary>
+    /// The average recorded day of each of the last <paramref name="months"/>
+    /// calendar months, ending with the month of the last point. An average,
+    /// never a total: the current month is partial. A month with no recorded
+    /// day has no average; a recorded quiet day counts.
+    /// </summary>
+    public static MonthSummary MonthAverages(IEnumerable<DayPoint> points, int months = MonthsShown)
+    {
+        var totals = new Dictionary<string, (double Total, int Days)>(StringComparer.Ordinal);
+        var last = "";
+        foreach (var p in points)
+        {
+            var month = p.Date[..7];
+            if (string.CompareOrdinal(month, last) > 0) last = month;
+            if (p.Value is not { } v) continue;
+            var m = totals.GetValueOrDefault(month);
+            totals[month] = (m.Total + v, m.Days + 1);
+        }
+        if (last.Length == 0) return new MonthSummary([], false, null, null);
+        var end = new DateOnly(int.Parse(last[..4], CultureInfo.InvariantCulture), int.Parse(last[5..], CultureInfo.InvariantCulture), 1);
+        var columns = Enumerable.Range(0, months).Select(i =>
+        {
+            var d = end.AddMonths(i - months + 1);
+            var key = d.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var m = totals.GetValueOrDefault(key);
+            var name = MonthNamesLong[d.Month - 1];
+            return new MonthColumn(key, name[..3], $"{name} {d.Year}", m.Days, m.Total, m.Days > 0 ? m.Total / m.Days : null);
+        }).ToList();
+        MonthColumn? busiest = null, quietest = null;
+        foreach (var c in columns)
+        {
+            if (c.Average is not { } avg) continue;
+            if (avg > 0 && (busiest is null || avg > busiest.Average)) busiest = c;
+            if (quietest is null || avg < quietest.Average) quietest = c;
+        }
+        return new MonthSummary(columns, columns.Count(c => c.Days > 0) >= MonthMin, busiest, quietest);
+    }
+
+    /// <summary>"9 Mondays", "1 Monday": what a column's average rests on.</summary>
+    public static string WeekdayCount(WeekdayColumn column) => $"{column.Days} {column.Name}{(column.Days == 1 ? "" : "s")}";
 }
 
 /// <summary>
@@ -221,5 +384,23 @@ public static class ChartScale
             boundary = start;
         }
         return keep;
+    }
+
+    /// <summary>
+    /// How many labels to step over on an axis that shows every one (hours,
+    /// weekdays): 1 while they all clear each other by <paramref name="gap"/>,
+    /// else the smallest even step that does. Even, from the first label, so
+    /// 00 02 04 still reads as a clock, where ThinLabels would leave odd hours.
+    /// </summary>
+    public static int LabelStep(IReadOnlyList<double> centres, IReadOnlyList<double> widths, double gap)
+    {
+        foreach (var step in (int[])[1, 2, 3, 4, 6, 8, 12])
+        {
+            var clear = true;
+            for (var i = step; i < centres.Count && clear; i += step)
+                clear = centres[i] - centres[i - step] >= (widths[i] + widths[i - step]) / 2 + gap;
+            if (clear) return step;
+        }
+        return Math.Max(1, centres.Count);
     }
 }
