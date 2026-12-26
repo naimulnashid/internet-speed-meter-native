@@ -76,6 +76,11 @@ internal sealed class MeterHost : ApplicationContext
         _widget.LeftClicked += (_, _) => ToggleFlyout();
         _widget.RightClicked += (_, _) => ShowMenu();
         _widget.DoubleClicked += (_, _) => OpenFromDoubleClick();
+        // Windows closes a program's windows when the session ends, and so does an
+        // installer that needs the program gone. A closed window cannot come back,
+        // so the meter ends with it: left running, it threw on every heartbeat.
+        _widget.FormClosed += (_, _) => End();
+        _flyout.FormClosed += (_, _) => End();
         // The handle exists from the start: the tray's right-click asks for the
         // foreground through it (see OnTrayMouseDown).
         _ = _widget.Handle;
@@ -194,6 +199,8 @@ internal sealed class MeterHost : ApplicationContext
 
     private void Redraw()
     {
+        // A theme change already posted can arrive after the windows are gone.
+        if (_exiting) return;
         // The taskbar text is the primary readout when it can be placed. If the
         // taskbar is vertical or out of room, the tray icon takes the numbers so
         // the meter is never silently blank.
@@ -536,6 +543,13 @@ internal sealed class MeterHost : ApplicationContext
         // can throw: a clean exit is the partial minute's only chance.
         _recorder.Dispose();
         _tray.Visible = false;
+    }
+
+    /// <summary>Shuts down and leaves the message loop, which ends the process.</summary>
+    private void End()
+    {
+        Shutdown();
+        ExitThread();
     }
 
     protected override void Dispose(bool disposing)

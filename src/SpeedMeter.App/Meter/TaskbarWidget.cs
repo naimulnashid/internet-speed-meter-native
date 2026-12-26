@@ -166,6 +166,17 @@ internal sealed class TaskbarWidget : Form
     }
 
     /// <summary>
+    /// Alt+F4 is not a way out: a right-click gives the readout the foreground,
+    /// and closing it left the meter running with nothing on the taskbar.
+    /// Windows and installers still can, which ends the meter (MeterHost).
+    /// </summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
+    }
+
+    /// <summary>
     /// The taskbar rectangle, but only while it is really on screen. An
     /// auto-hiding taskbar reserves no working area, so the working area alone
     /// will happily place a window straight over it.

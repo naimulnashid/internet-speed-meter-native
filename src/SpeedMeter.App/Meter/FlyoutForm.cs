@@ -164,6 +164,15 @@ internal sealed class FlyoutForm : Form
         Hide();
     }
 
+    /// <summary>Alt+F4 puts the panel away, as Escape does. Closed for real, it could never be opened again.</summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (e.CloseReason != CloseReason.UserClosing) return;
+        e.Cancel = true;
+        Hide();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
