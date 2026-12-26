@@ -592,7 +592,7 @@ function drawPeak() {
   });
   const el = document.getElementById('v-peak');
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The fastest second of each day, down and up">
-    ${yAxis(ticks, L, W - R, y)}<rect id="peak-wash" y="${T}" height="${pb - T}" fill="var(--hover-wash)" visibility="hidden"/>
+    ${yAxis(ticks, L, W - R, y)}<rect id="peak-wash" y="${T}" height="${pb - T}" fill="var(--chart-cursor)" visibility="hidden"/>
     <g class="draw">${bars}</g>${labels}</svg>`;
   const svg = el.querySelector('svg'), wash = el.querySelector('#peak-wash');
   svg.addEventListener('pointermove', (e) => {

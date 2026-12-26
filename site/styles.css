@@ -18,8 +18,8 @@
   --good: #22c55e;
   --grid: #1a1a1e;
   --tip-bg: #0c0c0e;
-  --row-hover: #101012;
-  --hover-wash: rgba(255, 255, 255, 0.04);
+  --hover-fill: rgba(255, 255, 255, 0.1);
+  --chart-cursor: rgba(255, 255, 255, 0.04);
   --skeleton: #18181c;
   --shadow: 0 0 0 1px rgba(255, 255, 255, 0.02);
   --menu-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
@@ -46,8 +46,8 @@
   --good: #15803d;
   --grid: #eceef2;
   --tip-bg: #ffffff;
-  --row-hover: #eceff4;
-  --hover-wash: rgba(16, 24, 40, 0.09);
+  --hover-fill: rgba(22, 23, 26, 0.11);
+  --chart-cursor: rgba(16, 24, 40, 0.05);
   --skeleton: #e3e7ec;
   --shadow: 0 1px 2px rgba(17, 19, 24, 0.06), 0 2px 6px rgba(17, 19, 24, 0.05);
   --menu-shadow: 0 12px 32px rgba(17, 19, 24, 0.16);
@@ -103,7 +103,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .brand:hover { text-decoration: none; }
 .top-links { display: none; gap: 4px; margin-left: 16px; }
 .top-links a { color: var(--text-dim); padding: 6px 12px; border-radius: 8px; font-size: 15px; }
-.top-links a:hover { color: var(--text); background: var(--bg-inset); text-decoration: none; }
+.top-links a:hover { color: var(--text); background: var(--hover-fill); text-decoration: none; }
 @media (min-width: 860px) { .top-links { display: flex; } }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
@@ -112,7 +112,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   border: 1px solid var(--border-strong); border-radius: 999px;
   background: transparent; color: var(--text-dim); cursor: pointer;
 }
-.icon-btn:hover { color: var(--text); background: var(--bg-inset); }
+.icon-btn:hover { color: var(--text); background: var(--hover-fill); }
 .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 :root[data-theme='dark'] .i-moon, :root[data-theme='light'] .i-sun { display: none; }
 
@@ -122,7 +122,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
   border: 1px solid var(--border-strong); color: var(--text); background: transparent;
   transition: background 150ms, transform 150ms;
 }
-.btn:hover { background: var(--bg-inset); text-decoration: none; transform: translateY(-1px); }
+.btn:hover { background: var(--hover-fill); text-decoration: none; transform: translateY(-1px); }
 .btn-solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-solid:hover { background: var(--accent); filter: brightness(1.08); }
 
@@ -154,18 +154,18 @@ h1 { font-size: clamp(2.3rem, 5.2vw, 4.2rem); line-height: 1.05; font-weight: 70
 
 /* ---------------------------------------------------------------- the taskbar mock */
 .tb {
-  --tb-bg: rgba(32, 32, 36, 0.96); --tb-text: #f2f2f5; --tb-dim: #9a9aa6; --tb-icon: #3a3a42;
+  --tb-bg: rgba(32, 32, 36, 0.96); --tb-text: #f2f2f5; --tb-dim: #9a9aa6; --tb-icon: #3a3a42; --tb-hover: rgba(255, 255, 255, 0.1);
   --m-down: #00e676; --m-up: #ffb300;
   display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 14px;
   background: var(--tb-bg); color: var(--tb-text); border-top: 1px solid rgba(255, 255, 255, 0.08);
   font: 13px 'Segoe UI', Geist, system-ui, sans-serif; font-variant-numeric: tabular-nums;
   user-select: none;
 }
-.tb-light { --tb-bg: rgba(238, 240, 244, 0.97); --tb-text: #1a1a1f; --tb-dim: #66666f; --tb-icon: #c9ccd4; --m-down: #0b6b35; --m-up: #9a5400; border-top-color: rgba(0, 0, 0, 0.08); }
+.tb-light { --tb-bg: rgba(238, 240, 244, 0.97); --tb-text: #1a1a1f; --tb-dim: #66666f; --tb-icon: #c9ccd4; --tb-hover: rgba(22, 23, 26, 0.11); --m-down: #0b6b35; --m-up: #9a5400; border-top-color: rgba(0, 0, 0, 0.08); }
 .hero-bar .tb { border-radius: 12px 12px 0 0; }
 .tb-stage { border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
 .readout { display: grid; grid-template-columns: auto auto; column-gap: 7px; row-gap: 0; align-items: center; line-height: 1.3; min-width: 92px; padding: 2px 6px; border-radius: 6px; cursor: default; }
-.readout:hover { background: rgba(127, 127, 127, 0.12); }
+.readout:hover { background: var(--tb-hover); }
 .readout i { width: 0; height: 0; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; }
 .readout i.d { border-top: 7px solid var(--m-down); }
 .readout i.u { border-bottom: 7px solid var(--m-up); }
@@ -212,7 +212,7 @@ h1 { font-size: clamp(2.3rem, 5.2vw, 4.2rem); line-height: 1.05; font-weight: 70
   background: transparent; border: 1px solid var(--border-strong); border-radius: 999px;
   padding: 7px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
 }
-.tabs button:hover, .seg button:hover { color: var(--text); background: var(--bg-inset); }
+.tabs button:hover, .seg button:hover { color: var(--text); background: var(--hover-fill); }
 .tabs button[aria-selected='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .seg button[aria-checked='true'] { color: var(--text); background: var(--bg-inset); border-color: var(--text-faint); }
 .seg-sm button { font-size: 13px; padding: 4px 11px; }
@@ -243,7 +243,7 @@ h3.group { margin: 36px 0 14px; font: 500 13px 'Geist Mono', monospace; letter-s
 .stat-label { font: 500 11px 'Geist Mono', monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 8px; }
 .note { color: var(--text-faint); font-size: 13px; margin-top: 10px; }
 .mini-btn { font: 500 13px Geist, system-ui, sans-serif; color: var(--text); background: transparent; border: 1px solid var(--border-strong); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
-.mini-btn:hover { background: var(--bg-inset); }
+.mini-btn:hover { background: var(--hover-fill); }
 .tray-cap { font: 12px 'Geist Mono', monospace; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; }
 
 /* tray icon */
@@ -285,7 +285,9 @@ h3.group { margin: 36px 0 14px; font: 500 13px 'Geist Mono', monospace; letter-s
 .menu-static { position: static; min-width: 300px; }
 .menu .mi { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; color: var(--text); cursor: default; }
 .menu .mi.sub { cursor: pointer; }
-.menu .mi:hover { background: var(--bg-inset); }
+.menu .mi:hover { background: var(--hover-fill); }
+/* text-faint is under 4.5:1 on the hover fill. */
+.menu .mi:hover, tbody tr:hover { --text-faint: var(--text-dim); }
 .menu .mi .ck { width: 14px; text-align: center; color: var(--accent-bright); flex: none; }
 .menu .mi .kb { margin-left: auto; color: var(--text-faint); font-size: 12px; }
 .menu .mi .ar { margin-left: auto; color: var(--text-faint); font-size: 11px; transition: transform 150ms; }
@@ -324,7 +326,7 @@ h3.group { margin: 36px 0 14px; font: 500 13px 'Geist Mono', monospace; letter-s
 .t-sub { color: var(--text-dim); font-size: 14px; margin: 2px 0 16px; min-height: 1.6em; }
 .chips-row { display: flex; flex-wrap: wrap; gap: 7px; }
 .chip-btn { font: 500 13.5px Geist, system-ui, sans-serif; color: var(--text); background: transparent; border: 1px solid var(--border-strong); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-variant-numeric: tabular-nums; }
-.chip-btn:hover { background: var(--bg-panel); }
+.chip-btn:hover { background: var(--hover-fill); }
 .chip-btn[aria-checked='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .chip-btn:disabled { cursor: default; }
 .chip-btn:disabled:not([aria-checked='true']) { opacity: 0.55; }
@@ -381,7 +383,7 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-nu
 th { text-align: left; font: 500 11px 'Geist Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); padding: 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 th.num, td.num { text-align: right; }
 td { padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-tbody tr:hover td { background: var(--row-hover); }
+tbody tr:hover td { background: var(--hover-fill); }
 td.dim { color: var(--text-dim); }
 td.mono { font-family: 'Geist Mono', monospace; font-size: 13.5px; }
 td.down { color: var(--down); font-weight: 600; }
