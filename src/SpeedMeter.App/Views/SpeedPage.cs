@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SpeedMeter.App.Charting;
+using SpeedMeter.App.Controls;
 using SpeedMeter.App.Theme;
 using SpeedMeter.Core;
 using SpeedMeter.Core.History;
@@ -108,18 +109,12 @@ public sealed class SpeedPage(PageContext ctx) : IPage
 
     private Border DailyPanel(SpeedData data)
     {
-        var range = new ComboBox { MinWidth = 130, FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small) };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(range, "Days shown");
-        Ui.Options(range);
-        foreach (var days in Ranges.Offered) range.Items.Add(new ComboBoxItem { Content = Ranges.Label(days), Tag = days });
-        range.SelectedIndex = Array.IndexOf(Ranges.Offered, data.RangeDays);
-        range.SelectionChanged += (_, _) =>
+        var range = new OnyxPicker("Days shown", [.. Ranges.Offered.Select(Ranges.Label)], Array.IndexOf(Ranges.Offered, data.RangeDays), i =>
         {
-            if (range.SelectedItem is not ComboBoxItem { Tag: int days } || days == ctx.State.Ui.RangeDays) return;
-            ctx.State.Ui.RangeDays = days;
+            ctx.State.Ui.RangeDays = Ranges.Offered[i];
             ctx.State.Ui.Save();
             ctx.Redraw();
-        };
+        });
 
         var body = new StackPanel();
         if (data.Days.All(d => d.Stats is null))

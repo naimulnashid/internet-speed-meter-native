@@ -403,20 +403,6 @@ public static class Ui
     /* ------------------------------------------------------------ Buttons */
 
     /// <summary>
-    /// Gives a drop-down's open list Onyx's hover, on the chosen row too, and
-    /// the app's accent on the chosen row's marker. WinUI's own hover there is
-    /// about 4%, no stronger than its shade on the chosen row, and its marker
-    /// wears Windows' accent colour.
-    /// </summary>
-    public static ComboBox Options(ComboBox box)
-    {
-        foreach (var state in new[] { "PointerOver", "Pressed", "SelectedPointerOver", "SelectedPressed" })
-            box.Resources[$"ComboBoxItemBackground{state}"] = OnyxTheme.HoverFillBrush;
-        box.Resources["ComboBoxItemPillFillBrush"] = OnyxTheme.AccentBrush;
-        return box;
-    }
-
-    /// <summary>
     /// Gives every item of a menu, submenus included, hover and press fills
     /// that follow the app's theme (see <see cref="OnyxTheme.HoverFillBrush"/>).
     /// Call once the items are added, on every <see cref="MenuFlyout"/>.
