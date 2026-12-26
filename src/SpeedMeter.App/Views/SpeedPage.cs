@@ -110,6 +110,7 @@ public sealed class SpeedPage(PageContext ctx) : IPage
     {
         var range = new ComboBox { MinWidth = 130, FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(range, "Days shown");
+        Ui.Options(range);
         foreach (var days in Ranges.Offered) range.Items.Add(new ComboBoxItem { Content = Ranges.Label(days), Tag = days });
         range.SelectedIndex = Array.IndexOf(Ranges.Offered, data.RangeDays);
         range.SelectionChanged += (_, _) =>
