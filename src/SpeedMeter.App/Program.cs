@@ -156,7 +156,10 @@ public static class Program
         try
         {
             var arguments = page is null ? "--dashboard" : $"--dashboard --page {page}";
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, arguments) { UseShellExecute = false });
+            using var started = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, arguments) { UseShellExecute = false });
+            // The click was on the meter, so the right to come forward is the
+            // meter's: passed on, or the window can open behind what is in front.
+            if (started is not null) Native.AllowSetForegroundWindow(started.Id);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

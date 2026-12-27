@@ -59,6 +59,9 @@ internal static partial class Native
     public const int GWL_EXSTYLE = -20;
 
     public static readonly IntPtr HWND_TOPMOST = new(-1);
+    private const uint GW_HWNDPREV = 3;
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
     public const uint SWP_SHOWWINDOW = 0x0040;
@@ -100,6 +103,23 @@ internal static partial class Native
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(IntPtr window);
+
+    /// <summary>Passes this process's right to bring a window forward on to another.</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool AllowSetForegroundWindow(int processId);
+
+    [LibraryImport("user32.dll")]
+    private static partial IntPtr GetWindow(IntPtr window, uint relation);
+
+    /// <summary>Whether <paramref name="other"/> is in front of <paramref name="window"/>.</summary>
+    public static bool IsBehind(IntPtr window, IntPtr other)
+    {
+        // Bounded: windows come and go during the walk, so it could go round.
+        for (var i = 0; i < 1000 && (window = GetWindow(window, GW_HWNDPREV)) != IntPtr.Zero; i++)
+            if (window == other) return true;
+        return false;
+    }
 
     [LibraryImport("dwmapi.dll", EntryPoint = "DwmFlush")]
     private static partial int DwmFlushNative();

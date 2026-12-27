@@ -215,7 +215,27 @@ internal sealed class TaskbarWidget : Form
             || Environment.TickCount64 - _paintedTick >= RepaintAnywayMs) _dirty = true;
         _down = downBytesPerSecond;
         _up = upBytesPerSecond;
-        return Sync();
+        var placement = Sync();
+        if (placement == WidgetPlacement.Shown) KeepAboveTaskbar();
+        return placement;
+    }
+
+    /// <summary>
+    /// Puts the readout back in front of the bar. Ownership keeps it there, but
+    /// another program can re-order the bar without what it owns, and nothing
+    /// undoes that: the readout stayed behind it, unseen, for over a minute.
+    /// </summary>
+    /// <remarks>
+    /// Looked at once a second, with each reading, not on every frame of a slide,
+    /// where re-ordering is slow (see the class remarks).
+    /// </remarks>
+    private void KeepAboveTaskbar()
+    {
+        // Windows lowers the bar on purpose under a full-screen window: raised
+        // then, the readout would float over the film.
+        if ((Native.GetWindowExStyle(_trayHandle) & Native.WS_EX_TOPMOST) == 0) return;
+        if (!Native.IsBehind(Handle, _trayHandle)) return;
+        Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
     }
 
     /// <summary>

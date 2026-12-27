@@ -152,6 +152,9 @@ public sealed partial class MainWindow : Window
         AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.State != OverlappedPresenterState.Maximized) presenter.Maximize();
         Activate();
+        // Activate alone leaves an open window behind whatever is in front when
+        // the request came from another process.
+        Native.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
     }
 
     /* ------------------------------------------------------------- Theme */
