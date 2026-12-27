@@ -40,7 +40,7 @@ static int Usage()
                                         today, yesterday); --raw is one row a second, recent days only
           speedtest [--profile standard|thorough|heavy] [--single] [--save]
                                         a speed test against speed.cloudflare.com; spends real data
-          demo-data <folder>            an invented history for screenshots, with its own settings.ini
+          demo-data <folder>            an invented history for screenshots, with its own settings.ini; a new or empty folder
 
         The history is wherever settings.ini says (SPEEDMETER_SETTINGS_DIR moves it).
         """);

@@ -81,6 +81,68 @@ public static class LogFormat
             return null;
         }
     }
+
+    /// <summary>
+    /// Appends whole records, first mending a file whose last one was cut short
+    /// (a crash or a full disk mid-write, a sync that stopped). Readers count
+    /// fixed widths from the start of the file, so appending after a stump would
+    /// make every later record in it read as nonsense.
+    /// </summary>
+    /// <remarks>
+    /// The stump is moved to a file of the same name ending in <c>.torn</c>, not
+    /// thrown away. A write that fails here is taken back for the same reason.
+    /// </remarks>
+    public static void AppendRecords(string path, ReadOnlySpan<byte> bytes, int recordBytes)
+    {
+        // Shared for reading only: nobody else can be writing the end this looks at.
+        using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete);
+        var torn = (int)(stream.Length % recordBytes);
+        var end = stream.Length - torn;
+        if (torn > 0)
+        {
+            var stump = new byte[torn];
+            stream.Position = end;
+            stream.ReadExactly(stump);
+            using (var kept = new FileStream(path + ".torn", FileMode.Append, FileAccess.Write, FileShare.Read)) kept.Write(stump);
+            stream.SetLength(end);
+        }
+        stream.Position = end;
+        try
+        {
+            stream.Write(bytes);
+            stream.Flush();
+        }
+        catch (IOException)
+        {
+            try
+            {
+                stream.SetLength(end);
+            }
+            catch (IOException)
+            {
+                // The next append mends it.
+            }
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Appends text to a file of lines, starting a new line first when the last
+    /// one was cut short, so what is added is never glued to a fragment.
+    /// </summary>
+    public static void AppendLines(string path, string text)
+    {
+        using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+        if (stream.Length > 0)
+        {
+            stream.Position = stream.Length - 1;
+            if (stream.ReadByte() != '\n') text = "\n" + text;
+        }
+        stream.Position = stream.Length;
+        // UTF-8 without a BOM, stated rather than defaulted: adapter names carry
+        // whatever the user renamed them to.
+        stream.Write(new UTF8Encoding(false).GetBytes(text));
+    }
 }
 
 /// <summary>One row of adapters.tsv: the byte stored in every record, and what it stands for.</summary>
@@ -131,10 +193,21 @@ public static class AdapterTable
     {
         var path = Path.Combine(folder, LogFormat.AdapterTableName);
         var fresh = !File.Exists(path);
-        // UTF-8 without a BOM, stated rather than defaulted: adapter names carry
-        // whatever the user renamed them to.
-        using var writer = new StreamWriter(path, append: true, new UTF8Encoding(false));
-        if (fresh) writer.WriteLine("# index\tid\tname — referenced by adapterIx in the .bin records");
-        writer.WriteLine($"{index.ToString(CultureInfo.InvariantCulture)}\t{id}\t{name.Replace('\t', ' ')}");
+        var row = $"{index.ToString(CultureInfo.InvariantCulture)}\t{id}\t{name.Replace('\t', ' ')}" + Environment.NewLine;
+        LogFormat.AppendLines(path, fresh ? "# index\tid\tname — referenced by adapterIx in the .bin records" + Environment.NewLine + row : row);
+    }
+
+    /// <summary>
+    /// The first index no row can have used, or <see cref="LogFormat.AdapterNone"/>
+    /// when there is none left. Indices are handed out in order, one per row, so a
+    /// damaged row still counts: its index is in the history even when it no
+    /// longer reads.
+    /// </summary>
+    public static byte NextIndex(string folder)
+    {
+        var path = Path.Combine(folder, LogFormat.AdapterTableName);
+        var lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.UTF8).Count(l => l.Length > 0 && l[0] != '#') : 0;
+        var next = Math.Max(lines, Read(folder).Select(r => (int)r.Index).DefaultIfEmpty(0).Max()) + 1;
+        return next > byte.MaxValue ? LogFormat.AdapterNone : (byte)next;
     }
 }

@@ -132,7 +132,8 @@ The history is two fixed-width binary logs, little-endian, append-only:
 Flags: 1 connected, 2 gap (a stretched window, such as a resume from sleep),
 4 adapter changed, 8 meter started (minutes only). `adapters.tsv` beside the
 minute files names each adapter byte; `speedtests.jsonl` holds one speed test
-per line. *Export history as CSV* (or `speedmeter export-csv`) turns any of it
+per line. If a write is ever cut short, the broken piece is set aside in a
+`.torn` file beside the log. *Export history as CSV* (or `speedmeter export-csv`) turns any of it
 into a spreadsheet.
 
 **Coming from the earlier [C# meter or its web dashboard](https://github.com/naimulnashid/internet-speed-meter)?**
@@ -150,7 +151,7 @@ speedmeter sample [seconds] [file]          the adapters, then a line a second o
 speedmeter stats                            where the history is, and its records
 speedmeter export-csv <from> <to> [file] [--raw]
 speedmeter speedtest [--profile standard|thorough|heavy] [--single] [--save]
-speedmeter demo-data <folder>               an invented history, for screenshots
+speedmeter demo-data <folder>               an invented history, for screenshots (a new or empty folder)
 ```
 
 `SpeedMeter.exe --preview-icon out.png` and `--preview-flyout out.png` draw

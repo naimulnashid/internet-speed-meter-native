@@ -52,4 +52,19 @@ public class StoreTests
         Assert.Contains("\"at\":\"2026-10-02T09:00:00Z\"", text);
         Assert.Equal(run, SpeedTestStore.ReadAll(temp.Path).Single());
     }
+
+    [Theory]
+    [InlineData("{\"at\":\"2026-1", 1)] // cut short: that line is lost, the next is not
+    [InlineData(OldLine, 2)] // whole but for its newline: both read
+    public void A_run_saved_after_a_line_with_no_end_reads_back(string last, int expected)
+    {
+        using var temp = new TempFolder();
+        File.WriteAllText(SpeedTestStore.PathIn(temp.Path), last);
+        var run = System.Text.Json.JsonSerializer.Deserialize<SpeedTestResult>(WebLine, SpeedTestStore.Json)!;
+        SpeedTestStore.Append(temp.Path, run);
+        var runs = SpeedTestStore.ReadAll(temp.Path);
+        Assert.Equal(expected, runs.Count);
+        Assert.Equal(run, runs[0]);
+        Assert.StartsWith(last, File.ReadAllText(SpeedTestStore.PathIn(temp.Path)));
+    }
 }

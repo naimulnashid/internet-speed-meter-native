@@ -157,8 +157,6 @@ public static class SpeedTestStore
         if (string.IsNullOrEmpty(logFolder)) throw new InvalidOperationException("No log folder is configured.");
         Directory.CreateDirectory(logFolder);
         var line = JsonSerializer.Serialize(result, Json) + "\n";
-        using var stream = new FileStream(PathIn(logFolder), FileMode.Append, FileAccess.Write, FileShare.Read);
-        var bytes = System.Text.Encoding.UTF8.GetBytes(line);
-        stream.Write(bytes);
+        LogFormat.AppendLines(PathIn(logFolder), line);
     }
 }

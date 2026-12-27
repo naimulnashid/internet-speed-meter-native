@@ -95,6 +95,74 @@ public class RecorderTests
         Assert.Equal(2, minute.Adapter);
     }
 
+    /// <summary>Every length a cut-short last record can have, in both files: what was whole and what comes after both read.</summary>
+    [Fact]
+    public void Recording_carries_on_after_a_record_cut_short()
+    {
+        var start = new DateTime(2026, 10, 2, 9, 0, 0, DateTimeKind.Utc);
+        void Record(MeterSettings settings, DateTime from)
+        {
+            using var recorder = new Recorder(settings);
+            for (var s = 0; s < 120; s++) recorder.Add(Sample(1000, 10), from.AddSeconds(s));
+        }
+        for (var cut = 1; cut < LogFormat.MinuteRecordBytes; cut++)
+        {
+            using var temp = new TempFolder();
+            var settings = Settings(temp);
+            Record(settings, start);
+            var minuteFile = Path.Combine(settings.LogFolder, LogFormat.MinuteFileName(start.ToLocalTime()));
+            var rawFile = Path.Combine(settings.RawFolder, LogFormat.RawFileName(start.ToLocalTime()));
+            var rawCut = cut % LogFormat.RawRecordBytes;
+            using (var f = new FileStream(minuteFile, FileMode.Open)) f.SetLength(f.Length - cut);
+            using (var f = new FileStream(rawFile, FileMode.Open)) f.SetLength(f.Length - rawCut);
+
+            Record(settings, start.AddMinutes(10));
+
+            var day = start.ToLocalTime().Date;
+            Assert.Equal([start, start.AddMinutes(10), start.AddMinutes(11)], LogReader.ReadMinutes(settings.LogFolder, day, day).Select(m => m.Utc));
+            var seconds = new List<long>();
+            LogReader.ForEachRaw(settings.RawFolder, day, day, (s, _, _, _, _, _) => seconds.Add(s));
+            var first = (long)(start - DateTime.UnixEpoch).TotalSeconds;
+            Assert.Equal(Enumerable.Range(0, rawCut == 0 ? 120 : 119).Select(i => first + i).Concat(Enumerable.Range(600, 120).Select(i => first + i)), seconds);
+            // The stump is kept, and the readers take it for nothing.
+            Assert.Equal(LogFormat.MinuteRecordBytes - cut, new FileInfo(minuteFile + ".torn").Length);
+            Assert.Single(LogReader.MonthFiles(settings.LogFolder));
+        }
+    }
+
+    [Fact]
+    public void An_adapter_that_could_not_be_listed_is_recorded_as_none_until_it_is()
+    {
+        using var temp = new TempFolder();
+        var settings = Settings(temp);
+        AdapterTable.Append(settings.LogFolder, 1, "{OLD}", "Ethernet");
+        var table = Path.Combine(settings.LogFolder, LogFormat.AdapterTableName);
+        var start = new DateTime(2026, 10, 2, 9, 0, 0, DateTimeKind.Utc);
+        using (var recorder = new Recorder(settings))
+        {
+            File.SetAttributes(table, FileAttributes.ReadOnly);
+            for (var s = 0; s < 120; s++) recorder.Add(Sample(1, 1, id: "{NEW}"), start.AddSeconds(s));
+            File.SetAttributes(table, FileAttributes.Normal);
+            for (var s = 120; s < 180; s++) recorder.Add(Sample(1, 1, id: "{NEW}"), start.AddSeconds(s));
+        }
+        var minutes = LogReader.ReadMinutes(settings.LogFolder, start.ToLocalTime().Date, start.ToLocalTime().Date);
+        Assert.Equal([LogFormat.AdapterNone, LogFormat.AdapterNone, (byte)2], minutes.Select(m => m.Adapter));
+        Assert.Equal([(byte)1, (byte)2], AdapterTable.Read(settings.LogFolder).Select(r => r.Index));
+    }
+
+    [Fact]
+    public void A_damaged_adapter_row_keeps_its_index_from_being_given_away()
+    {
+        using var temp = new TempFolder();
+        var settings = Settings(temp);
+        File.WriteAllText(Path.Combine(settings.LogFolder, LogFormat.AdapterTableName), "1\t{OLD}\tEthernet\n??\t{LOST}\tWi-Fi\n3");
+        var start = new DateTime(2026, 10, 2, 9, 0, 0, DateTimeKind.Utc);
+        using (var recorder = new Recorder(settings)) recorder.Add(Sample(1, 1, id: "{NEW}"), start);
+        var minute = Assert.Single(LogReader.ReadMinutes(settings.LogFolder, start.ToLocalTime().Date, start.ToLocalTime().Date));
+        Assert.Equal(4, minute.Adapter);
+        Assert.Contains(AdapterTable.Read(settings.LogFolder), r => r is { Index: 4, Id: "{NEW}" });
+    }
+
     [Fact]
     public void An_unwritable_folder_stops_recording_and_says_so()
     {

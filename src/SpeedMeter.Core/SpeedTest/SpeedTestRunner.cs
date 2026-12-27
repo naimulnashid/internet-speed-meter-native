@@ -100,14 +100,21 @@ public sealed class SpeedTestRunner : IDisposable
     private readonly HttpClient _transfers;
     private readonly HttpClient _probes;
 
-    public SpeedTestRunner()
+    private readonly Func<CancellationToken, Task<LossPinger?>> _startPinger;
+
+    public SpeedTestRunner() : this(Handler(16), Handler(2), LossPinger.StartAsync)
     {
+    }
+
+    internal SpeedTestRunner(HttpMessageHandler transfers, HttpMessageHandler probes, Func<CancellationToken, Task<LossPinger?>> startPinger)
+    {
+        _startPinger = startPinger;
         // Two handlers, two connection pools. A probe that shares a pool with six
         // saturating downloads queues for a socket for the whole leg, and the
         // median of one quick probe and one 20-second wait is 10 s: the browser
         // version measured exactly that before its probes got their own pool.
-        _transfers = new HttpClient(Handler(16)) { Timeout = Timeout.InfiniteTimeSpan };
-        _probes = new HttpClient(Handler(2)) { Timeout = TimeSpan.FromSeconds(10) };
+        _transfers = new HttpClient(transfers) { Timeout = Timeout.InfiniteTimeSpan };
+        _probes = new HttpClient(probes) { Timeout = TimeSpan.FromSeconds(10) };
         foreach (var client in new[] { _transfers, _probes })
         {
             client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("InternetSpeedMeter", typeof(SpeedTestRunner).Assembly.GetName().Version?.ToString(3) ?? "1.0"));
@@ -146,13 +153,16 @@ public sealed class SpeedTestRunner : IDisposable
     /// </summary>
     public async Task<SpeedTestResult> RunAsync(Profile profile, bool parallel, ConnectionMeta? meta, Action<TestProgress> progress, CancellationToken cancel)
     {
-        LossPinger? pinger = null;
+        // Held from the moment it is asked for: the first probes run while it
+        // starts, and one that fails, or Stop, must not leave it pinging.
+        using var starting = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        Task<LossPinger?>? pingerTask = null;
         try
         {
             // ---- latency, and the idle window for packet loss ---------------
             progress(new TestProgress(TestPhase.Latency, 0, 0, 0, 0, false));
             var pingerStarted = Stopwatch.StartNew();
-            var pingerTask = LossPinger.StartAsync(cancel);
+            pingerTask = _startPinger(starting.Token);
 
             var rtts = new List<double>();
             for (var i = 0; i < 12; i++) rtts.Add(await ProbeAsync(cancel).ConfigureAwait(false));
@@ -160,7 +170,7 @@ public sealed class SpeedTestRunner : IDisposable
             var latencyMs = Median(settled);
             var jitterMs = Jitter(settled);
 
-            pinger = await pingerTask.ConfigureAwait(false);
+            var pinger = await pingerTask.ConfigureAwait(false);
             if (pinger is not null)
             {
                 var wait = IdlePing - pingerStarted.Elapsed;
@@ -229,7 +239,8 @@ public sealed class SpeedTestRunner : IDisposable
         }
         finally
         {
-            if (pinger is not null) await pinger.DisposeAsync().ConfigureAwait(false);
+            starting.Cancel();
+            if (pingerTask is not null && await pingerTask.ConfigureAwait(false) is { } started) await started.DisposeAsync().ConfigureAwait(false);
         }
     }
 

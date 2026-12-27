@@ -49,15 +49,22 @@ public sealed class LossPinger : IAsyncDisposable
             var all = await Dns.GetHostAddressesAsync(Target, cancel).ConfigureAwait(false);
             var address = all.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? all.FirstOrDefault();
             if (address is null) return null;
-            var pinger = new LossPinger(address);
-            pinger._loop = Task.Run(pinger.LoopAsync, CancellationToken.None);
-            return pinger;
+            return Start(address);
         }
         catch (Exception ex) when (ex is SocketException or OperationCanceledException)
         {
             return null;
         }
     }
+
+    internal static LossPinger Start(IPAddress address)
+    {
+        var pinger = new LossPinger(address);
+        pinger._loop = Task.Run(pinger.LoopAsync, CancellationToken.None);
+        return pinger;
+    }
+
+    internal bool Running => _loop is { IsCompleted: false };
 
     /// <summary>Moves the count to the phase the test has just entered.</summary>
     public void Mark(LossPhase phase)

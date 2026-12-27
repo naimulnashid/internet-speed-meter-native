@@ -72,7 +72,6 @@ public sealed class TestPage(PageContext ctx) : IPage
     {
         var data = _data!;
         var session = Session;
-        session.LoadMeta();
         var page = new StackPanel();
         // The instrument and the two legs it measures side by side, the
         // latency row under them: a whole result without scrolling.

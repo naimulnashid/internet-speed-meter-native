@@ -25,9 +25,15 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $DataDir) { $DataDir = Join-Path $root 'demo-data' }
+# Without the demo's settings.ini the app would fall back to the real folders.
+if (-not (Test-Path (Join-Path $DataDir '.speed-meter-demo')) -or -not (Test-Path (Join-Path $DataDir 'settings.ini'))) {
+  throw "$DataDir is not demo data. Make some first: dotnet run --project src\SpeedMeter.Cli -- demo-data demo-data"
+}
 $exe = Join-Path $root "src\SpeedMeter.App\bin\x64\$Configuration\net10.0-windows10.0.26100.0\win-x64\SpeedMeter.exe"
 $env:SPEEDMETER_SETTINGS_DIR = $DataDir
 $env:SPEEDMETER_LOCAL_DIR = Join-Path $DataDir 'local'
+# An invented connection card: a screenshot must never show this machine's address.
+$env:SPEEDMETER_DEBUG_FAKE_META = '1'
 $env:SPEEDMETER_DEBUG_FULLPAGE = if ($FullPage -gt 0) { "$FullPage" } else { $null }
 # @(...) around the if: a one-item result would otherwise unroll to a string,
 # which cannot be splatted.

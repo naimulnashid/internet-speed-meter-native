@@ -54,6 +54,7 @@ public sealed class Recorder : IDisposable
 
     private readonly Dictionary<string, byte> _adapterIndex = new(StringComparer.OrdinalIgnoreCase);
     private byte _nextAdapterIndex = 1;
+    private long _adapterRetryMinute = -1;
     private byte _lastAdapter = LogFormat.AdapterNone;
     private string? _prunedForDate;
     private bool _firstMinuteWritten;
@@ -220,9 +221,9 @@ public sealed class Recorder : IDisposable
         // Every buffered sample belongs to this one minute, and a day boundary is
         // always a minute boundary, so a batch never straddles two daily files.
         if (_rawBufferBytes > 0)
-            Append(Path.Combine(_rawFolder, LogFormat.RawFileName(local)), _rawBuffer.AsSpan(0, _rawBufferBytes), essential: false);
+            Append(Path.Combine(_rawFolder, LogFormat.RawFileName(local)), _rawBuffer.AsSpan(0, _rawBufferBytes), LogFormat.RawRecordBytes, essential: false);
 
-        var written = Append(Path.Combine(_minuteFolder, LogFormat.MinuteFileName(local)), record, essential: true);
+        var written = Append(Path.Combine(_minuteFolder, LogFormat.MinuteFileName(local)), record, LogFormat.MinuteRecordBytes, essential: true);
 
         _rawBufferBytes = 0;
         _minuteIndex = -1;
@@ -245,7 +246,7 @@ public sealed class Recorder : IDisposable
         {
             // Only reachable if a minute produced more samples than the cap.
             // Spilling early keeps the write bounded; the records stay in order.
-            Append(Path.Combine(_rawFolder, LogFormat.RawFileName(nowUtc.ToLocalTime())), _rawBuffer.AsSpan(0, _rawBufferBytes), essential: false);
+            Append(Path.Combine(_rawFolder, LogFormat.RawFileName(nowUtc.ToLocalTime())), _rawBuffer.AsSpan(0, _rawBufferBytes), LogFormat.RawRecordBytes, essential: false);
             _rawBufferBytes = 0;
         }
 
@@ -267,12 +268,11 @@ public sealed class Recorder : IDisposable
     /// still being written. A failure on the raw file disables raw; a failure on
     /// the minute file stops recording, since the point of the exercise is gone.
     /// </summary>
-    private bool Append(string path, ReadOnlySpan<byte> bytes, bool essential)
+    private bool Append(string path, ReadOnlySpan<byte> bytes, int recordBytes, bool essential)
     {
         try
         {
-            using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read | FileShare.Delete);
-            stream.Write(bytes);
+            LogFormat.AppendRecords(path, bytes, recordBytes);
             return true;
         }
         catch (Exception ex)
@@ -301,20 +301,25 @@ public sealed class Recorder : IDisposable
         // silently relabel history, so unknown is the safer answer.
         if (_nextAdapterIndex == LogFormat.AdapterNone) return LogFormat.AdapterNone;
 
+        // Tried once a minute while the table cannot be written, not every second.
+        if (_adapterRetryMinute == _minuteIndex) return LogFormat.AdapterNone;
+
         index = _nextAdapterIndex;
-        _adapterIndex[id] = index;
-        _nextAdapterIndex = (byte)(_nextAdapterIndex == byte.MaxValue ? LogFormat.AdapterNone : _nextAdapterIndex + 1);
         try
         {
             AdapterTable.Append(_minuteFolder, index, id, name);
         }
         catch (Exception ex)
         {
-            // The records still carry the index; only the name is lost, and it is
-            // relearned the next time this adapter appears with a writable table.
-            _adapterIndex.Remove(id);
+            // An index the table does not hold would be handed to another adapter
+            // after a restart, relabelling these records. They say "none" until the
+            // table can be written.
+            _adapterRetryMinute = _minuteIndex;
             Fault("writing " + Path.Combine(_minuteFolder, LogFormat.AdapterTableName), ex);
+            return LogFormat.AdapterNone;
         }
+        _adapterIndex[id] = index;
+        _nextAdapterIndex = (byte)(index == byte.MaxValue ? LogFormat.AdapterNone : index + 1);
         return index;
     }
 
@@ -322,12 +327,8 @@ public sealed class Recorder : IDisposable
     {
         try
         {
-            foreach (var row in AdapterTable.Read(_minuteFolder))
-            {
-                _adapterIndex[row.Id] = row.Index;
-                if (row.Index >= _nextAdapterIndex)
-                    _nextAdapterIndex = (byte)(row.Index == byte.MaxValue ? LogFormat.AdapterNone : row.Index + 1);
-            }
+            foreach (var row in AdapterTable.Read(_minuteFolder)) _adapterIndex[row.Id] = row.Index;
+            _nextAdapterIndex = AdapterTable.NextIndex(_minuteFolder);
         }
         catch (Exception ex)
         {

@@ -18,17 +18,27 @@ public static class DemoData
 {
     private const double Mbps = 1_000_000 / 8.0;
 
-    /// <summary>Writes settings.ini, the minute and raw logs and the speed tests under <paramref name="root"/>.</summary>
+    private const string Marker = ".speed-meter-demo";
+
+    /// <summary>
+    /// Writes settings.ini, the minute and raw logs and the speed tests under
+    /// <paramref name="root"/>, replacing a demo made there before. Refuses a
+    /// folder that holds anything else: a real history deleted is gone for good.
+    /// </summary>
     public static string Create(string root, int days = 120, int rawDays = 3)
     {
         root = Path.GetFullPath(root);
+        if (File.Exists(root) || (Directory.Exists(root) && !File.Exists(Path.Combine(root, Marker)) && Directory.EnumerateFileSystemEntries(root).Any()))
+            throw new ArgumentException($"{root} is not empty and was not made by demo-data, so nothing in it was touched. Name a new or empty folder.");
+        // Marked before anything else, so a run cut short can be repeated.
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, Marker), "Invented data for screenshots. Safe to delete.\n");
         var history = Path.Combine(root, "history");
         var raw = Path.Combine(root, "raw");
         if (Directory.Exists(history)) Directory.Delete(history, recursive: true);
         if (Directory.Exists(raw)) Directory.Delete(raw, recursive: true);
         Directory.CreateDirectory(history);
         Directory.CreateDirectory(raw);
-        File.WriteAllText(Path.Combine(root, ".speed-meter-demo"), "Invented data for screenshots. Safe to delete.\n");
 
         // Not recording: a demo run of the app must not add this machine's real traffic to an invented history.
         var settings = new MeterSettings { LogFolder = history, RawFolder = raw, Units = UnitMode.Bits, RawRetentionDays = 0, Record = false, Side = TaskbarSide.Right };

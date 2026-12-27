@@ -17,7 +17,6 @@ public sealed class SpeedTestSession
     private readonly AppState _state;
     private SpeedTestRunner? _runner;
     private CancellationTokenSource? _cancel;
-    private bool _metaRequested;
 
     internal SpeedTestSession(DispatcherQueue ui, AppState state)
     {
@@ -25,6 +24,19 @@ public sealed class SpeedTestSession
         _state = state;
         Profile = Core.SpeedTest.Profile.All.FirstOrDefault(p => p.Id == state.Ui.TestProfile) ?? Core.SpeedTest.Profile.All[0];
         Parallel = state.Ui.TestParallel;
+        // Development only: screenshots must never show this machine's real address.
+        if (Environment.GetEnvironmentVariable("SPEEDMETER_DEBUG_FAKE_META") == "1")
+            Meta = new ConnectionMeta
+            {
+                ClientIp = "203.0.113.24",
+                Asn = 64500,
+                AsOrganization = "Example Broadband",
+                City = "Springfield",
+                Region = "Example Region",
+                Country = "XX",
+                HttpProtocol = "HTTP/1.1",
+                Colo = new Colo { Iata = "EXA", City = "Example City", Region = "Example Region" },
+            };
     }
 
     public Profile Profile { get; private set; }
@@ -51,7 +63,7 @@ public sealed class SpeedTestSession
 
     public string? Error { get; private set; }
 
-    /// <summary>Both ends of the path, fetched once before anything is spent.</summary>
+    /// <summary>Both ends of the path, fetched as the first test starts: nothing is sent before one does.</summary>
     public ConnectionMeta? Meta { get; private set; }
 
     /// <summary>Phase changes and finished runs: the page rebuilds its result cards.</summary>
@@ -76,37 +88,6 @@ public sealed class SpeedTestSession
         _state.Ui.TestParallel = parallel;
         _state.Ui.Save();
         Changed?.Invoke();
-    }
-
-    /// <summary>Fetches who is at each end, once, without spending anything to find out.</summary>
-    public async void LoadMeta()
-    {
-        if (_metaRequested) return;
-        _metaRequested = true;
-        // Development only: screenshots must never show this machine's real address.
-        if (Environment.GetEnvironmentVariable("SPEEDMETER_DEBUG_FAKE_META") == "1")
-        {
-            Meta = new ConnectionMeta
-            {
-                ClientIp = "203.0.113.24",
-                Asn = 64500,
-                AsOrganization = "Example Broadband",
-                City = "Springfield",
-                Region = "Example Region",
-                Country = "XX",
-                HttpProtocol = "HTTP/1.1",
-                Colo = new Colo { Iata = "EXA", City = "Example City", Region = "Example Region" },
-            };
-            return;
-        }
-        _runner ??= new SpeedTestRunner();
-        var meta = await _runner.MetaAsync(CancellationToken.None);
-        _ui.TryEnqueue(() =>
-        {
-            Meta = meta;
-            if (meta is null) _metaRequested = false;
-            Changed?.Invoke();
-        });
     }
 
     public void Stop()
@@ -135,16 +116,22 @@ public sealed class SpeedTestSession
             profile = profile with { DownBytes = budget * 1024L * 1024, UpBytes = budget * 1024L * 1024 / 4 };
         try
         {
+            if (Meta is null && await _runner.MetaAsync(cancel) is { } meta)
+            {
+                Meta = meta;
+                Changed?.Invoke();
+            }
             var result = await Task.Run(() => _runner.RunAsync(profile, Parallel, Meta, OnProgress, cancel), cancel);
             Result = result;
             LiveBps = 0;
             Enter(TestPhase.Saving);
             await Task.Run(() => SpeedTestStore.Append(logFolder, result), CancellationToken.None);
-            Enter(TestPhase.Done);
-            _state.RaiseHistoryChanged();
+            // Before the phase says it is over: with the window closed, that ends the process.
             if (!_state.WindowVisible && _state.Ui.NotifySpeedTests)
                 _state.Notify("Speed test finished",
                     $"↓ {Format.Rate(result.DownBps, _state.Units)}   ↑ {Format.Rate(result.UpBps, _state.Units)}   {result.LatencyMs:0} ms");
+            Enter(TestPhase.Done);
+            _state.RaiseHistoryChanged();
         }
         catch (OperationCanceledException)
         {
@@ -156,8 +143,8 @@ public sealed class SpeedTestSession
             // A run that measured but could not save says which, so it does not read as a failed test.
             Error = Phase == TestPhase.Saving ? "The test ran, but the result could not be saved: " + ex.Message : ex.Message;
             LiveBps = 0;
-            Enter(TestPhase.Error);
             if (!_state.WindowVisible && _state.Ui.NotifySpeedTests) _state.Notify("Speed test could not finish", Error, warning: true);
+            Enter(TestPhase.Error);
         }
         finally
         {
