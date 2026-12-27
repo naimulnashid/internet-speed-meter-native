@@ -107,34 +107,8 @@ public class AdapterTests
         Assert.Equal(filter, Sampling.NetMonitor.IsFilterLayer(name, Names));
 }
 
-public class TrendTests
+public class RangeTests
 {
-    private static DayStats Day(DateTime day, double down, double up = 1) => new(day, new Peak(down, day), new Peak(up, day), 10, 5, 60);
-
-    [Fact]
-    public void A_short_history_has_a_point_a_day_and_a_gap_where_nothing_was_recorded()
-    {
-        var first = new DateTime(2026, 11, 1);
-        var points = SpeedTrend.Points([Day(first, 5), Day(first.AddDays(2), 7)], first.AddDays(3));
-        Assert.Equal([5, null, 7, null], points.Select(p => p.Stats?.Down.BytesPerSecond));
-        Assert.All(points, p => Assert.Equal(p.From, p.To));
-    }
-
-    [Fact]
-    public void A_long_history_has_the_fastest_day_of_each_week_from_Saturday()
-    {
-        // A Thursday, so the first week is two days long and stays inside the history.
-        var first = new DateTime(2026, 1, 1);
-        var today = first.AddDays(SpeedTrend.DailyUpTo);
-        var days = Enumerable.Range(0, SpeedTrend.DailyUpTo + 1).Select(i => Day(first.AddDays(i), i)).ToList();
-        var points = SpeedTrend.Points(days, today);
-        Assert.Equal((first, first.AddDays(1), 1.0), (points[0].From, points[0].To, points[0].Stats!.Down.BytesPerSecond));
-        Assert.All(points.Skip(1), p => Assert.Equal(DayOfWeek.Saturday, p.From.DayOfWeek));
-        Assert.Equal(8, points[1].Stats!.Down.BytesPerSecond);
-        Assert.Equal(today, points[^1].To);
-        Assert.Equal(days.Sum(d => (long)d.DownBytes), points.Sum(p => (long)p.Stats!.DownBytes));
-    }
-
     [Theory]
     [InlineData(7, 7)]
     [InlineData(30, 30)]

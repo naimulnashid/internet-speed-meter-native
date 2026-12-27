@@ -12,8 +12,9 @@ using Windows.UI;
 namespace SpeedMeter.App.Charting;
 
 /// <summary>
-/// The fastest seconds over all history, a line down and a line up, each with
-/// the soft fill Onyx gives a line.
+/// The daily peaks of every day there is, as a line down and a line up: what
+/// <see cref="DailyPeakChart"/> draws for a month, for more days than bars can
+/// show. Each line has the soft fill Onyx gives one.
 /// </summary>
 /// <remarks>
 /// A line runs straight across a time the meter never ran, and the tooltip
@@ -21,7 +22,7 @@ namespace SpeedMeter.App.Charting;
 /// totals does: no traffic is a total of nothing, but no measurement is not a
 /// speed of nothing.
 /// </remarks>
-public sealed class SpeedTrendChart(IReadOnlyList<TrendPoint> points, UnitMode units, double height = 300, bool animate = true) : ChartSurface(height, animate)
+public sealed class DailyPeakLineChart(IReadOnlyList<(DateTime Day, DayStats? Stats)> points, UnitMode units, double height = 300, bool animate = true) : ChartSurface(height, animate)
 {
     private const double Top = 8, Right = 28, Bottom = 4, Left = 4, YAxisWidth = 82, XAxisHeight = 28;
 
@@ -44,7 +45,7 @@ public sealed class SpeedTrendChart(IReadOnlyList<TrendPoint> points, UnitMode u
         var top = Axes.RateGrid(Plot, peak, units, plotLeft, plotRight, Top, plotBottom);
         _y = v => plotBottom - (top > 0 ? v / top : 0) * (plotBottom - Top);
         for (var i = 0; i < points.Count; i++) _xs.Add(plotLeft + i * plotW / (points.Count - 1));
-        ChartKit.CategoryLabels(Plot, [.. points.Select(p => Format.DayShort(p.From))], _xs, plotBottom + 6 + 11, 0, W);
+        ChartKit.CategoryLabels(Plot, [.. points.Select(p => Format.DayShort(p.Day))], _xs, plotBottom + 6 + 11, 0, W);
 
         var layer = new Canvas();
         AddLine(layer, s => s.Down.BytesPerSecond, Directions.Down, Directions.DownBrush, plotBottom);
@@ -104,10 +105,9 @@ public sealed class SpeedTrendChart(IReadOnlyList<TrendPoint> points, UnitMode u
         _cursor.X1 = _cursor.X2 = _xs[index];
         _cursor.Visibility = Visibility.Visible;
 
-        var point = points[index];
-        var title = point.From == point.To ? Format.DayLong(point.From) : $"{Format.DayShort(point.From)} to {Format.DayShort(point.To)} {point.To.Year}";
-        _downDot.Visibility = _upDot.Visibility = point.Stats is null ? Visibility.Collapsed : Visibility.Visible;
-        if (point.Stats is not { } stats)
+        var title = Format.DayLong(points[index].Day);
+        _downDot.Visibility = _upDot.Visibility = points[index].Stats is null ? Visibility.Collapsed : Visibility.Visible;
+        if (points[index].Stats is not { } stats)
         {
             Tooltip.Show(at, title, note: "Not recorded");
             return;

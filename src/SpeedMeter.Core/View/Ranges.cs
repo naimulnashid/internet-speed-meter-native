@@ -1,6 +1,6 @@
 namespace SpeedMeter.Core.View;
 
-/// <summary>The daily peak chart's range: a week or a month. All of history is the trend chart's.</summary>
+/// <summary>The daily peak chart's range: a week or a month. All of history is the line chart's.</summary>
 public static class Ranges
 {
     /// <summary>

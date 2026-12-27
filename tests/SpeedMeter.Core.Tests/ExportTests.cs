@@ -43,6 +43,20 @@ public class ExportTests
     }
 
     [Fact]
+    public void A_record_a_power_cut_left_blank_is_not_a_day_in_1970()
+    {
+        using var temp = new TempFolder();
+        var settings = Recorded(temp, _ => 1000);
+        var before = HistoryStats.AllDays(settings.LogFolder);
+        var csv = Path.Combine(temp.Path, "out.csv");
+        var rows = LogExport.WriteFile(settings, LogExport.Source.Raw, DateTime.UnixEpoch.AddDays(-2), Start.AddYears(1), csv);
+        LogFormat.AppendRecords(Path.Combine(settings.LogFolder, "2026-10.bin"), new byte[LogFormat.MinuteRecordBytes], LogFormat.MinuteRecordBytes);
+        LogFormat.AppendRecords(Path.Combine(settings.RawFolder, "2026-10-02.bin"), new byte[LogFormat.RawRecordBytes], LogFormat.RawRecordBytes);
+        Assert.Equal(before, HistoryStats.AllDays(settings.LogFolder));
+        Assert.Equal(rows, LogExport.WriteFile(settings, LogExport.Source.Raw, DateTime.UnixEpoch.AddDays(-2), Start.AddYears(1), csv));
+    }
+
+    [Fact]
     public void A_month_that_could_not_be_read_is_read_again()
     {
         using var temp = new TempFolder();

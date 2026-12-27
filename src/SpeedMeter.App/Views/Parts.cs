@@ -70,7 +70,9 @@ public static class Parts
         var head = new Microsoft.UI.Xaml.Controls.Grid();
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(StatLabel(label));
+        var name = StatLabel(label);
+        name.IsTextTrimmedChanged += (_, _) => ToolTipService.SetToolTip(name, name.IsTextTrimmed ? Ui.TipContent(label) : null);
+        head.Children.Add(name);
         if (icon is FrameworkElement i)
         {
             Microsoft.UI.Xaml.Controls.Grid.SetColumn(i, 1);

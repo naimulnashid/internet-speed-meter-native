@@ -30,7 +30,7 @@ the last minute as a graph, and this session's totals.
 
 - **Speed**: the fastest second today and ever, each way; the best sustained
   10 s, 1 min and 5 min download averages; the fastest second of every day
-  over a week or a month; and the trend of both directions over all of history.
+  over a week or a month as bars, and of every day on record as lines.
   These are observed speeds - what actually crossed the adapter - not a line rate.
 - **Test**: an active speed test against speed.cloudflare.com, parallel or
   single-connection, with latency measured idle and under load (so

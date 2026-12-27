@@ -609,26 +609,11 @@ function drawPeak() {
   svg.addEventListener('pointerleave', () => { wash.setAttribute('visibility', 'hidden'); hideTip(); });
 }
 
-/* ------------------------------------------------------------------ Speed page: trend (SpeedTrendChart.cs) */
+/* ------------------------------------------------------------------ Speed page: daily peak, all days (DailyPeakLineChart.cs) */
 
-/** A point a day up to 180 days, then each Saturday-to-Friday week's fastest day (SpeedTrend.cs). */
-function trendPoints() {
-  if (HISTORY.length <= 180) return HISTORY.map((d) => ({ from: d.day, to: d.day, stats: d.stats }));
-  const weeks = [];
-  HISTORY.forEach((d, i) => {
-    if (!i || d.day.getDay() === 6) weeks.push({ from: d.day, to: d.day, stats: null });
-    const w = weeks[weeks.length - 1];
-    w.to = d.day;
-    if (!d.stats) return;
-    const best = (a, b) => (a && a.bps >= b.bps ? a : b);
-    w.stats = { down: best(w.stats?.down, d.stats.down), up: best(w.stats?.up, d.stats.up) };
-  });
-  return weeks;
-}
-
-function drawTrend() {
+function drawPeakLines() {
   const W = 1000, H = 320, L = 86, R = 28, T = 8, B = 30;
-  const pts = trendPoints();
+  const pts = HISTORY;
   const ticks = niceTicks(Math.max(...pts.map((p) => (p.stats ? Math.max(p.stats.down.bps, p.stats.up.bps) : 0))));
   const top = ticks[ticks.length - 1], pb = H - B;
   const x = (i) => L + (i / (pts.length - 1)) * (W - L - R);
@@ -640,17 +625,17 @@ function drawTrend() {
     return `<path d="${d}L${at[at.length - 1][0].toFixed(1)},${pb}L${at[0][0].toFixed(1)},${pb}Z" fill="${color}" opacity="0.14"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
   };
   const every = Math.max(1, Math.ceil(pts.length / 13));
-  const labels = pts.map((p, i) => ((pts.length - 1 - i) % every ? '' : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${dayShort(p.from)}</text>`)).join('');
-  const el = document.getElementById('v-trend');
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The fastest seconds over all history, down and up">
+  const labels = pts.map((p, i) => ((pts.length - 1 - i) % every ? '' : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${dayShort(p.day)}</text>`)).join('');
+  const el = document.getElementById('v-peak-lines');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The fastest second of every day on record, down and up">
     ${yAxis(ticks, L, W - R, y)}<g>${line('down', 'var(--down)')}${line('up', 'var(--up)')}</g>${labels}
-    <line id="trend-cursor" y1="${T}" y2="${pb}" stroke="var(--text-faint)" stroke-dasharray="4 4" visibility="hidden"/></svg>`;
-  const svg = el.querySelector('svg'), cursor = el.querySelector('#trend-cursor');
+    <line id="peak-lines-cursor" y1="${T}" y2="${pb}" stroke="var(--text-faint)" stroke-dasharray="4 4" visibility="hidden"/></svg>`;
+  const svg = el.querySelector('svg'), cursor = el.querySelector('#peak-lines-cursor');
   svg.addEventListener('pointermove', (e) => {
     const i = Math.min(pts.length - 1, Math.max(0, Math.round(((svgX(svg, e) - L) / (W - L - R)) * (pts.length - 1))));
     cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i)); cursor.setAttribute('visibility', 'visible');
-    const { from, to, stats: s } = pts[i];
-    showTip(`<b>${from === to ? dayLong(from) : `${dayShort(from)} to ${dayShort(to)} ${to.getFullYear()}`}</b>` + (s
+    const { day, stats: s } = pts[i];
+    showTip(`<b>${dayLong(day)}</b>` + (s
       ? tipRow('var(--down)', 'Peak down', rate(s.down.bps)) + tipRow('var(--up)', 'Peak up', rate(s.up.bps))
       : 'Not recorded'), e.clientX, e.clientY);
   });
@@ -1054,7 +1039,7 @@ function drawToasts() {
 
 /** Everything that shows a rate: redrawn on a units or theme change. */
 function drawAll() {
-  drawTaskbars(); drawIcon(); drawFlyouts(); drawMenus(); drawFigs(); drawPeak(); drawTrend(); drawLegs();
+  drawTaskbars(); drawIcon(); drawFlyouts(); drawMenus(); drawFigs(); drawPeak(); drawPeakLines(); drawLegs();
   testGauge.rebuild(); dialGauge.rebuild(); setDial(); drawTest(); drawConn(); drawRuns(); drawDashTop(); drawToasts();
 }
 

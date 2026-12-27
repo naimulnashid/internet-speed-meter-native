@@ -19,7 +19,7 @@ public sealed record SpeedData(
     IReadOnlyList<Sustained>? Sustained,
     IReadOnlyList<(DateTime Day, DayStats? Stats)> Days,
     int RangeDays,
-    IReadOnlyList<TrendPoint> Trend,
+    IReadOnlyList<(DateTime Day, DayStats? Stats)> AllDays,
     DateTime? FirstDay,
     int DaysRecorded,
     bool RawRecording,
@@ -31,7 +31,7 @@ public sealed record SpeedData(
 /// </summary>
 /// <remarks>
 /// <para>The fastest seconds are records, so they are taken over ALL history;
-/// and so is the trend; only the daily peak chart follows the range, and its
+/// and so are the peaks drawn as lines; only the daily peak chart follows the range, and its
 /// dropdown sits on that chart because nothing else on the page changes with it.</para>
 /// <para>The sustained averages need individual seconds, which exist only for
 /// as long as the raw log is kept: they cover the retained days only, and say
@@ -53,16 +53,15 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         var (bestDown, bestUp) = HistoryStats.Peaks(all);
 
         var first = all.Count > 0 ? all[0].Day : (DateTime?)null;
-        var start = Ranges.From(range, today);
-        if (first is { } f && f > start) start = f;
         var byDay = all.ToDictionary(d => d.Day);
-        var days = new List<(DateTime, DayStats?)>();
+        var allDays = new List<(DateTime Day, DayStats? Stats)>();
         if (first is not null)
-            for (var d = start; d <= today; d = d.AddDays(1)) days.Add((d, byDay.GetValueOrDefault(d)));
+            for (var d = first.Value; d <= today; d = d.AddDays(1)) allDays.Add((d, byDay.GetValueOrDefault(d)));
+        var days = allDays.Where(d => d.Day >= Ranges.From(range, today)).ToList();
 
         var sustained = HistoryStats.SustainedDown(settings.RawFolder, today.AddYears(-100), today);
         _data = new SpeedData(settings.Units, todayStats?.Down ?? Peak.None, todayStats?.Up ?? Peak.None, bestDown, bestUp,
-            sustained, days, range, SpeedTrend.Points(all, today), first, all.Count, settings.RawFolder.Length > 0, settings.LogFolder, ctx.State.RecordingProblem);
+            sustained, days, range, allDays, first, all.Count, settings.RawFolder.Length > 0, settings.LogFolder, ctx.State.RecordingProblem);
     }
 
     public UIElement Build()
@@ -107,7 +106,7 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         }
 
         page.Children.Add(DailyPanel(data));
-        if (data.Trend.Count(p => p.Stats is not null) > 1) page.Children.Add(TrendPanel(data));
+        if (data.AllDays.Count(d => d.Stats is not null) > 1) page.Children.Add(AllDaysPanel(data));
         return page;
     }
 
@@ -123,7 +122,7 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         var body = new StackPanel();
         if (data.Days.All(d => d.Stats is null))
         {
-            body.Children.Add(Ui.Text("Nothing recorded in this window. The trend below has every day.", TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
+            body.Children.Add(Ui.Text("Nothing recorded in this window. The chart below has every day.", TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
         }
         else
         {
@@ -133,13 +132,11 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         return Ui.Panel("Daily peak", null, range, body);
     }
 
-    private static Border TrendPanel(SpeedData data)
+    private static Border AllDaysPanel(SpeedData data)
     {
         var body = new StackPanel();
-        body.Children.Add(new SpeedTrendChart(data.Trend, data.Units, animate: !Motion.Quiet));
+        body.Children.Add(new DailyPeakLineChart(data.AllDays, data.Units, animate: !Motion.Quiet));
         body.Children.Add(Parts.Legend());
-        var first = data.Trend[0].From;
-        var each = SpeedTrend.IsWeekly(first, data.Trend[^1].To) ? "week" : "day";
-        return Ui.Panel("Trend", $"Fastest second of each {each} since {Format.Day(first)}", null, body);
+        return Ui.Panel("Daily peak, all days", $"Since {Format.Day(data.AllDays[0].Day)}", null, body);
     }
 }

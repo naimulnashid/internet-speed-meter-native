@@ -31,7 +31,7 @@ public static class Placeholder
         var days = history.TakeLast(range).ToList();
         return new SpeedData(units, new Peak(94.2 * Mbps, at), new Peak(19.6 * Mbps, at), new Peak(98.7 * Mbps, at), new Peak(21.3 * Mbps, at),
             [new Sustained(10, 92.1 * Mbps, at), new Sustained(60, 88.4 * Mbps, at), new Sustained(300, 71.9 * Mbps, at)],
-            days, range, [.. history.Select(d => new TrendPoint(d.Item1, d.Item1, d.Item2))], today.AddDays(-119), 112, true, "", null);
+            days, range, history, today.AddDays(-119), 112, true, "", null);
     }
 
     public static TestData Test(UnitMode units)

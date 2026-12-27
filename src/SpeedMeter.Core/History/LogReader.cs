@@ -33,6 +33,10 @@ public readonly record struct MinuteRecord(
 /// Records are sorted rather than trusted to be in order: the writer appends
 /// in real time, so they normally are, but a backwards clock step breaks that
 /// and every chart downstream assumes a monotonic time axis.
+/// <para>A record stamped zero was never written: a power cut can leave a file
+/// at its new length with the last record's bytes still blank, and the next
+/// append goes after it. Read as a time it is 1970, and the history then
+/// started there. It is skipped, and the file is left as it is.</para>
 /// </remarks>
 public static partial class LogReader
 {
@@ -95,10 +99,14 @@ public static partial class LogReader
         var bytes = LogFormat.ReadShared(path);
         if (bytes is null) return null;
         var count = bytes.Length / LogFormat.MinuteRecordBytes;
-        var records = new MinuteRecord[count];
-        for (var i = 0; i < count; i++) records[i] = MinuteRecord.Parse(bytes, i * LogFormat.MinuteRecordBytes);
-        Array.Sort(records, (a, b) => a.UnixMinute.CompareTo(b.UnixMinute));
-        return records;
+        var records = new List<MinuteRecord>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var record = MinuteRecord.Parse(bytes, i * LogFormat.MinuteRecordBytes);
+            if (record.UnixMinute != 0) records.Add(record);
+        }
+        records.Sort((a, b) => a.UnixMinute.CompareTo(b.UnixMinute));
+        return [.. records];
     }
 
     /// <summary>
@@ -204,6 +212,7 @@ public static partial class LogReader
         {
             var at = order[i] * LogFormat.RawRecordBytes;
             var seconds = keys[i];
+            if (seconds == 0) continue;
             var local = DateTime.UnixEpoch.AddSeconds(seconds).ToLocalTime();
             if (local < from || local >= until) continue;
             seen++;

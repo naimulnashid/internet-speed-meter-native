@@ -331,9 +331,10 @@ public sealed partial class MainWindow : Window
 
     private Border BuildTopBar()
     {
-        var grid = new Grid { ColumnSpacing = 24 };
+        var grid = new Grid { ColumnSpacing = 10 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var nav = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         foreach (var (kind, label) in new[] { (PageKind.Speed, "Speed"), (PageKind.Test, "Test") })
@@ -355,30 +356,40 @@ public sealed partial class MainWindow : Window
         }
         grid.Children.Add(nav);
 
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         // Right to left, as the rulebook orders a top bar (ui, "Navigation" 4):
         // settings, the theme toggle, a thin divider, then what is the app's own.
         var readout = LiveReadout();
-        right.Children.Add(readout);
-        right.Children.Add(new Border { Width = 1, Height = 22, Margin = new Thickness(4, 0, 4, 0), Background = OnyxTheme.BorderStrongBrush, VerticalAlignment = VerticalAlignment.Center });
-        right.Children.Add(ThemeButton());
-        right.Children.Add(SettingsButton());
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(right);
+        readout.HorizontalAlignment = HorizontalAlignment.Right;
+        Grid.SetColumn(readout, 1);
+        grid.Children.Add(readout);
+        var divider = new Border { Width = 1, Height = 22, Margin = new Thickness(4, 0, 4, 0), Background = OnyxTheme.BorderStrongBrush, VerticalAlignment = VerticalAlignment.Center };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        tools.Children.Add(divider);
+        tools.Children.Add(ThemeButton());
+        tools.Children.Add(SettingsButton());
+        Grid.SetColumn(tools, 2);
+        grid.Children.Add(tools);
 
-        // Two rows when one is too narrow, the right group still at the right:
-        // decided by what the bar holds, not by a width (rulebook: ui, "Navigation" 7).
+        // Two rows when one is too narrow: decided by what the bar holds, not
+        // by a width (rulebook: ui, "Navigation" 7). The rates go under, where
+        // they have the whole width, and the buttons stay where they were.
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         void Fit()
         {
             if (grid.ActualWidth <= 0) return;
             static double Natural(StackPanel group) => group.Children.Sum(c => c.DesiredSize.Width) + group.Spacing * (group.Children.Count - 1);
-            var two = Natural(nav) + grid.ColumnSpacing + Natural(right) > grid.ActualWidth;
-            Grid.SetRow(right, two ? 1 : 0);
-            Grid.SetColumn(right, two ? 0 : 1);
-            Grid.SetColumnSpan(right, two ? 2 : 1);
+            // Measured apart: once hidden, the name has no size of its own.
+            var name = Charting.ChartKit.MeasureText(_liveSource.Text, TextStyle.Caption);
+            var rates = _liveDown.DesiredSize.Width + _liveUp.DesiredSize.Width + 2 * readout.Spacing;
+            var two = Natural(nav) + rates + name + Natural(tools) + 2 * grid.ColumnSpacing + 14 > grid.ActualWidth;
+            Grid.SetRow(readout, two ? 1 : 0);
+            Grid.SetColumn(readout, two ? 0 : 1);
+            Grid.SetColumnSpan(readout, two ? 3 : 1);
+            divider.Visibility = two ? Visibility.Collapsed : Visibility.Visible;
             grid.RowSpacing = two ? 8 : 0;
+            // The adapter's name is what gives way when even a row of its own is too narrow.
+            _liveSource.Visibility = two && rates + name > grid.ActualWidth ? Visibility.Collapsed : Visibility.Visible;
         }
         grid.SizeChanged += (_, _) => Fit();
         readout.SizeChanged += (_, _) => Fit();
