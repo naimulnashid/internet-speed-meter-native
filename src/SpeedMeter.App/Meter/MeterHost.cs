@@ -38,7 +38,6 @@ internal sealed class MeterHost : ApplicationContext
     private readonly Timer _timer;
     private readonly Timer _heartbeat;
     private readonly FlyoutForm _flyout;
-    private readonly ContextMenuStrip _menu;
     private readonly TaskbarWidget _widget;
     private readonly List<double> _historyDown = [];
     private readonly List<double> _historyUp = [];
@@ -85,8 +84,6 @@ internal sealed class MeterHost : ApplicationContext
         // foreground through it (see OnTrayMouseDown).
         _ = _widget.Handle;
 
-        _menu = new ContextMenuStrip();
-        _menu.Opening += OnMenuOpening;
         // No ContextMenuStrip on the icon: the menu is opened by hand, across the
         // press and the release. See OnTrayMouseDown.
         _tray = new NotifyIcon { Visible = true, Text = "Internet Speed Meter" };
@@ -308,7 +305,7 @@ internal sealed class MeterHost : ApplicationContext
     /// for again on the release, and the menu opens one trip round the loop later.
     /// </summary>
     /// <remarks>
-    /// A dropdown's one cue that a click went to another program is its own
+    /// A menu's one cue that a click went to another program is its own
     /// program losing the foreground. Opened while the meter is in the background,
     /// it either closes at once, when an activation still in flight lands on it,
     /// or stays open through any number of clicks on the taskbar, which take
@@ -325,7 +322,7 @@ internal sealed class MeterHost : ApplicationContext
         Native.SetForegroundWindow(_widget.Handle);
         _context.Post(_ =>
         {
-            if (!_exiting) _menu.Show(at);
+            if (!_exiting) PopupMenu.Show(_widget.Handle, at, BuildMenu());
         }, null);
     }
 
@@ -374,14 +371,9 @@ internal sealed class MeterHost : ApplicationContext
 
     /* ------------------------------------------------------------- Menu */
 
-    /// <summary>Rebuilt on every open, so a hot-plugged adapter shows up.</summary>
-    private void OnMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
+    /// <summary>Built on every open, so a hot-plugged adapter shows up.</summary>
+    private List<TrayItem> BuildMenu()
     {
-        // Items.Clear() detaches but does not dispose.
-        var previous = _menu.Items.Cast<ToolStripItem>().ToList();
-        _menu.Items.Clear();
-        foreach (var item in previous) item.Dispose();
-
         // The order and the shared wording are Onyx's (TrayMenu.Build); only the
         // items in the middle are this app's own.
         var spec = new TrayMenuSpec(
@@ -415,34 +407,7 @@ internal sealed class MeterHost : ApplicationContext
                 }),
             ],
         };
-        foreach (var item in TrayMenu.Build(spec)) _menu.Items.Add(ToStrip(item));
-        MenuStyle.Apply(_menu);
-
-        // WinForms opens an EMPTY menu with Cancel already set, and the menu is
-        // empty until its first opening builds it: without this, the first
-        // right-click after the meter starts opened nothing.
-        e.Cancel = false;
-    }
-
-    /// <summary>One row of the standard menu as a WinForms item. A row with nothing to run is shown disabled.</summary>
-    private static ToolStripItem ToStrip(TrayItem item)
-    {
-        switch (item.Kind)
-        {
-            case TrayItemKind.Separator:
-                return new ToolStripSeparator();
-            case TrayItemKind.Submenu:
-                var sub = new ToolStripMenuItem(item.Text);
-                foreach (var child in item.Items) sub.DropDownItems.Add(ToStrip(child));
-                return sub;
-            default:
-                var row = new ToolStripMenuItem(item.Text, null, (_, _) => item.Run?.Invoke())
-                {
-                    Enabled = item.Run is not null,
-                    Checked = item.Checked?.Invoke() ?? false,
-                };
-                return row;
-        }
+        return TrayMenu.Build(spec);
     }
 
     private TrayItem Check(string label, bool on, Action<MeterSettings> change) =>
@@ -563,7 +528,6 @@ internal sealed class MeterHost : ApplicationContext
             _timer.Dispose();
             _heartbeat.Dispose();
             _tray.Dispose();
-            _menu.Dispose();
             _flyout.Dispose();
             _widget.Dispose();
             _liveIcon?.Dispose();
