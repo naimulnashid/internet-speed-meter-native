@@ -103,8 +103,7 @@ static int Export(string[] rest)
     var source = raw ? LogExport.Source.Raw : LogExport.Source.Minutes;
     if (positional.Count > 2)
     {
-        using var writer = new StreamWriter(positional[2], append: false);
-        var rows = LogExport.Write(settings, source, from, to, writer);
+        var rows = LogExport.WriteFile(settings, source, from, to, positional[2]);
         Console.WriteLine($"{rows.ToString(CultureInfo.InvariantCulture)} rows written to {positional[2]}");
     }
     else
@@ -152,7 +151,7 @@ static async Task<int> SpeedTest(string[] rest)
     }, cancel.Token);
     Console.WriteLine($"download  {Format.Rate(result.DownBps, settings.Units)}  (peak {Format.Rate(result.PeakDownBps, settings.Units)}, {Format.Bytes(result.DownBytes)} in {result.DownSeconds:0.0}s)");
     Console.WriteLine($"upload    {Format.Rate(result.UpBps, settings.Units)}  (peak {Format.Rate(result.PeakUpBps ?? 0, settings.Units)}, {Format.Bytes(result.UpBytes)} in {result.UpSeconds:0.0}s)");
-    Console.WriteLine($"latency   {result.LatencyMs:0} ms idle, {result.LoadedLatencyMs:0} ms down, {result.LoadedUpLatencyMs:0} ms up; jitter {result.JitterMs:0.0} ms");
+    Console.WriteLine($"latency   {result.LatencyMs:0} ms idle, {Loaded(result.LoadedLatencyMs)} down, {Loaded(result.LoadedUpLatencyMs)} up; jitter {result.JitterMs:0.0} ms");
     Console.WriteLine($"loss      {(result.Loss is { } l ? $"{l.Total.Lost} of {l.Total.Sent} pings" : "not measured")}");
     if (rest.Contains("--save"))
     {
@@ -161,6 +160,8 @@ static async Task<int> SpeedTest(string[] rest)
     }
     return 0;
 }
+
+static string Loaded(double? ms) => ms is { } v ? $"{v:0} ms" : "not measured";
 
 static int Demo(string[] rest)
 {

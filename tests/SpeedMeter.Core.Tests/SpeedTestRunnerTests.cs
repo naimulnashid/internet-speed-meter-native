@@ -42,6 +42,33 @@ public class SpeedTestRunnerTests
         Assert.False(pinger.Running);
     }
 
+    /// <summary>Takes in what is sent and answers with a few bytes, slowly enough for a probe to finish alongside.</summary>
+    private sealed class Transfers : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        {
+            if (request.Content is { } sent) await sent.CopyToAsync(Stream.Null, cancel);
+            await Task.Delay(300, cancel);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[1000]) };
+        }
+    }
+
+    [Theory]
+    [InlineData(12, false, false)] // not one probe answered under load
+    [InlineData(13, true, false)] // one: a latency, but no step between two to call jitter
+    [InlineData(14, true, true)]
+    public async Task What_was_not_measured_under_load_is_left_out(int good, bool latency, bool jitter)
+    {
+        using var runner = new SpeedTestRunner(new Transfers(), new Server(good, () => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)), _ => Task.FromResult<LossPinger?>(null));
+        var small = Profile.All[0] with { DownBytes = 1000, UpBytes = 1000 };
+        var result = await runner.RunAsync(small, false, null, _ => { }, TestContext.Current.CancellationToken);
+        Assert.True(result.LatencyMs > 0);
+        Assert.Equal(latency, result.LoadedLatencyMs is not null);
+        Assert.Equal(jitter, result.LoadedJitterMs is not null);
+        Assert.Null(result.LoadedUpLatencyMs);
+        Assert.Null(result.LoadedUpJitterMs);
+    }
+
     [Fact]
     public async Task Stopping_while_warming_up_stops_the_pings()
     {

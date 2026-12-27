@@ -52,7 +52,7 @@ public static class Placeholder
             UpBytes = 26_214_400,
             DownSeconds = 9.4,
             UpSeconds = 11.2,
-        }, 98.3 * Mbps)).ToList();
+        }, new MeterPeak(98.3 * Mbps, false))).ToList();
         return new TestData(units, runs, 46, 1, 2);
     }
 }

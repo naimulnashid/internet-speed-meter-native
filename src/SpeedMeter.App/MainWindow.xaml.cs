@@ -562,13 +562,9 @@ public sealed partial class MainWindow : Window
         var settings = _state.Meter;
         try
         {
-            var rows = await Task.Run(() =>
-            {
-                var days = HistoryStats.AllDays(settings.LogFolder);
-                if (days.Count == 0) return 0;
-                using var writer = new StreamWriter(file.Path, append: false);
-                return LogExport.Write(settings, LogExport.Source.Minutes, days[0].Day, DateTime.Now.Date, writer);
-            });
+            // From before any history, not from the first day that reads: a first
+            // month that cannot be read must stop the export, not shorten it.
+            var rows = await Task.Run(() => LogExport.WriteFile(settings, LogExport.Source.Minutes, DateTime.UnixEpoch, DateTime.Now.Date, file.Path));
             await Shell.ShowMessage(this, "History exported", $"{Format.Count(rows)} minutes written to {file.Path}. For one row per second over the retained days, use `speedmeter export-csv --raw`.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

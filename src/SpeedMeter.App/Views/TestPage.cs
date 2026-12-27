@@ -14,7 +14,7 @@ using SpeedMeter.Core.View;
 namespace SpeedMeter.App.Views;
 
 /// <summary>One saved run, and the fastest second the meter saw at the adapter during it.</summary>
-public sealed record RunRow(SpeedTestResult Run, double? MeterSaw);
+public sealed record RunRow(SpeedTestResult Run, MeterPeak? MeterSaw);
 
 public sealed record TestData(UnitMode Units, IReadOnlyList<RunRow> Runs, int Total, int Page, int Pages);
 
@@ -59,12 +59,8 @@ public sealed class TestPage(PageContext ctx) : IPage
 
         // Runs taken on another device measured THAT device; the meter has nothing to say about them.
         var local = slice.Where(r => r.Device is null).ToList();
-        var minutes = LogReader.MinutesAt(settings.LogFolder, local.SelectMany(r =>
-        {
-            var (first, last) = HistoryStats.MinutesOf(r.At.ToUniversalTime(), r.DownSeconds + r.UpSeconds);
-            return Enumerable.Range(0, (int)(last - first + 1)).Select(i => first + i);
-        }));
-        var rows = slice.Select(r => new RunRow(r, r.Device is null ? HistoryStats.MeterPeakFor(minutes, r.At.ToUniversalTime(), r.DownSeconds + r.UpSeconds) : null)).ToList();
+        var saw = HistoryStats.MeterPeaks(settings.LogFolder, settings.RawFolder, local.Select(r => (r.At.ToUniversalTime(), r.DownSeconds + r.UpSeconds)).ToList());
+        var rows = slice.Select(r => new RunRow(r, r.Device is null ? saw[local.IndexOf(r)] : null)).ToList();
         _data = new TestData(settings.Units, rows, all.Count, _page, pages);
     }
 
@@ -275,12 +271,12 @@ public sealed class TestPage(PageContext ctx) : IPage
         [
             Parts.FigureCard("Latency", r is null ? Parts.Figure("-", null) : Parts.Figure(r.LatencyMs.ToString("0", CultureInfo.InvariantCulture), "ms"),
                 [r is null ? null : "idle",
-                 r?.LoadedLatencyMs is { } d ? $"download {Ms(d)} ({Rise(d - r.LatencyMs)})" : null,
-                 r?.LoadedUpLatencyMs is { } u ? $"upload {Ms(u)} ({Rise(u - r.LatencyMs)})" : null], 120, Parts.Icon("")),
+                 r?.LoadedLatencyMs is { } d ? $"download {Ms(d)} ({Rise(d - r.LatencyMs)})" : r is null ? null : "download not measured",
+                 r?.LoadedUpLatencyMs is { } u ? $"upload {Ms(u)} ({Rise(u - r.LatencyMs)})" : r is null ? null : "upload not measured"], 120, Parts.Icon("")),
             Parts.FigureCard("Jitter", r is null ? Parts.Figure("-", null) : Parts.Figure(r.JitterMs.ToString("0.0", CultureInfo.InvariantCulture), "ms"),
                 [r is null ? null : "idle",
-                 r?.LoadedJitterMs is { } dj ? $"download {Ms(dj, 1)}" : null,
-                 r?.LoadedUpJitterMs is { } uj ? $"upload {Ms(uj, 1)}" : null], 180, Parts.Icon("")),
+                 r?.LoadedJitterMs is { } dj ? $"download {Ms(dj, 1)}" : r is null ? null : "download not measured",
+                 r?.LoadedUpJitterMs is { } uj ? $"upload {Ms(uj, 1)}" : r is null ? null : "upload not measured"], 180, Parts.Icon("")),
             Parts.FigureCard("Packet loss", Parts.Figure(loss is not null ? Pct(loss.Total) : r is not null ? "n/a" : "-", null),
                 [loss is not null ? Line("idle", loss.Idle) : r is not null ? "pings got no answer at all" : null,
                  loss is not null ? Line("download", loss.Down) : null,
@@ -318,7 +314,7 @@ public sealed class TestPage(PageContext ctx) : IPage
             new("When"), new("Size", Left: true), new("Download"), new("Upload"),
             new("Latency", ("Latency", "Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.")),
             new("Loss"), new("Ran for"),
-            new("Meter saw", ("Meter saw", "The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running.")),
+            new("Meter saw", ("Meter saw", "The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.")),
             new("Data spent"),
         ]) { MinWidth = 1080, RowPadding = 11 };
 
@@ -333,7 +329,7 @@ public sealed class TestPage(PageContext ctx) : IPage
             if (r.TooShort) Ui.SetTip(ran, "Too short to be reliable");
             var lossCell = DataTable.Cell(loss, OnyxTheme.TextDimBrush);
             if (r.Loss is { } ll) Ui.SetTip(lossCell, $"idle {Percent(ll.Idle)} · download {Percent(ll.Down)} · upload {Percent(ll.Up)} · {ll.Total.Lost} of {ll.Total.Sent} pings lost");
-            var seenCell = DataTable.Cell(r.Device is not null || seen is null ? "—" : Format.Rate(seen.Value, data.Units), OnyxTheme.TextDimBrush);
+            var seenCell = DataTable.Cell(r.Device is not null || seen is null ? "—" : (seen.Value.AtMost ? "≤ " : "") + Format.Rate(seen.Value.BytesPerSecond, data.Units), OnyxTheme.TextDimBrush);
             if (r.Device is not null) Ui.SetTip(seenCell, "Run on another device; the meter only sees this PC");
             table.AddRow([
                 Parts.MonoCell(Format.StampIso(r.At.ToUniversalTime())),

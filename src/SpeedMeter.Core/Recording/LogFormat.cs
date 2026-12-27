@@ -175,12 +175,14 @@ public static class AdapterTable
         return rows;
     }
 
+    public static Dictionary<byte, string> Labels(IEnumerable<AdapterRow> rows) => rows.GroupBy(r => r.Index).ToDictionary(g => g.Key, g => g.Last().Label);
+
     /// <summary>Index to a display name, or an empty map when the table cannot be read.</summary>
     public static Dictionary<byte, string> Names(string folder)
     {
         try
         {
-            return Read(folder).GroupBy(r => r.Index).ToDictionary(g => g.Key, g => g.Last().Label);
+            return Labels(Read(folder));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

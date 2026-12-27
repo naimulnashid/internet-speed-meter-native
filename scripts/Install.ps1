@@ -8,7 +8,8 @@
      Windows App SDK) into %LOCALAPPDATA%\Programs\Internet Speed Meter. A
      running copy is closed first, by the path it runs from - never by name.
      From a release zip, which carries that build in app\ beside this script,
-     nothing is built: the build is copied as it is.
+     nothing is built: the build is copied as it is. If the copy fails, the
+     version installed before stays, and is started again.
   2. Adds "Internet Speed Meter" to the Start menu.
   3. Registers it under Settings -> Apps -> Installed apps, per user, with
      Uninstall.ps1 copied into the program folder as its uninstall command.
@@ -59,6 +60,49 @@ if ($Uninstall) {
   return
 }
 
+# Puts the build in $from at $to, or leaves what is there running as it was. The
+# copy is made beside it, so all that can go wrong with 200 MB of files happens
+# while the installed app is untouched; two renames then change over.
+function Install-Build([string]$from, [string]$to, [string]$uninstaller, [bool]$unblock) {
+  $next = "$to.new"
+  $previous = "$to.old"
+  # Cut off between the two renames last time: the working copy is the old one.
+  if (-not (Test-Path $to) -and (Test-Path $previous)) { Move-Item $previous $to }
+  foreach ($left in $next, $previous) { if (Test-Path $left) { Remove-Item $left -Recurse -Force } }
+
+  $running = $false
+  try {
+    New-Item -ItemType Directory -Force $next | Out-Null
+    Copy-Item (Join-Path $from '*') $next -Recurse -Force
+    Copy-Item $uninstaller (Join-Path $next 'Uninstall.ps1') -Force
+    # Explorer marks every file it extracts from a downloaded zip as downloaded,
+    # and SmartScreen then stops the app at each launch. Running this script is
+    # the decision to install it: clear the mark on the installed copy only.
+    if ($unblock) { Get-ChildItem $next -Recurse -File | Unblock-File }
+
+    $running = [bool](Stop-Installed)
+    if (Test-Path $to) { Move-Folder $to $previous }
+    Move-Folder $next $to
+  } catch {
+    $why = $_
+    if (-not (Test-Path $to) -and (Test-Path $previous)) { Move-Folder $previous $to }
+    if (Test-Path $next) { Remove-Item $next -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($running -and (Test-Path (Join-Path $to 'SpeedMeter.exe'))) { Start-Process -FilePath (Join-Path $to 'SpeedMeter.exe') -ArgumentList '--tray' -WorkingDirectory $to }
+    if (Test-Path $to) { throw "Not updated: $why The version installed before is still in place." }
+    throw $why
+  }
+  if (Test-Path $previous) { Remove-Item $previous -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+# A program that has just been ended can hold its folder a moment longer.
+function Move-Folder([string]$from, [string]$to) {
+  for ($try = 1; ; $try++) {
+    try { [IO.Directory]::Move($from, $to); return } catch { if ($try -ge 10) { throw } }
+    Start-Sleep -Milliseconds 300
+  }
+}
+
+# Says $true when there was one to close.
 function Stop-Installed {
   Get-Process SpeedMeter -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and ($_.Path -ieq $exe) } |
@@ -67,6 +111,7 @@ function Stop-Installed {
       Write-Host "Closing the running copy (PID $($_.Id))"
       Stop-Process -Id $_.Id -Force
       $_.WaitForExit(5000) | Out-Null
+      $true
     }
 }
 
@@ -90,15 +135,7 @@ if (-not (Test-Path (Join-Path $staging 'SpeedMeter.pri'))) {
   throw 'The published build has no SpeedMeter.pri, so it would crash at startup. Check EnableMsixTooling in SpeedMeter.App.csproj.'
 }
 
-Stop-Installed
-if (Test-Path $target) { Remove-Item $target -Recurse -Force }
-New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item (Join-Path $staging '*') $target -Recurse -Force
-Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') (Join-Path $target 'Uninstall.ps1') -Force
-# Explorer marks every file it extracts from a downloaded zip as downloaded,
-# and SmartScreen then stops the app at each launch. Running this script is
-# the decision to install it: clear the mark on the installed copy only.
-if ($packaged) { Get-ChildItem $target -Recurse -File | Unblock-File }
+Install-Build $staging $target (Join-Path $PSScriptRoot 'Uninstall.ps1') $packaged
 
 # ---- 2. Start menu -------------------------------------------------------------
 $shell = New-Object -ComObject WScript.Shell

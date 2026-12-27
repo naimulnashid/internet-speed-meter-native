@@ -8,6 +8,9 @@ public readonly record struct Peak(double BytesPerSecond, DateTime? AtUtc)
     public static readonly Peak None = new(0, null);
 }
 
+/// <summary>The fastest second the meter saw during a speed test, or, when <paramref name="AtMost"/>, a figure it cannot have been above.</summary>
+public readonly record struct MeterPeak(double BytesPerSecond, bool AtMost);
+
 /// <summary>
 /// One local day of the history: its fastest second each way, what moved, and
 /// how many seconds the meter was running for.
@@ -56,7 +59,9 @@ public static class HistoryStats
             if (Cache.TryGetValue(path, out var hit) && hit.Length == info.Length && hit.Written == info.LastWriteTimeUtc) return hit.Summary;
         }
 
-        var records = LogReader.ReadMonth(path);
+        // Not kept when it could not be read: a past month never changes, so an
+        // empty answer would stand until the app is restarted.
+        if (LogReader.ReadMonth(path) is not { } records) return new MonthSummary(month, [], 0);
         var summary = new MonthSummary(month, ByDay(records), records.Length);
         lock (CacheLock) Cache[path] = (info.Length, info.LastWriteTimeUtc, summary);
         return summary;
@@ -243,8 +248,60 @@ public static class HistoryStats
         }
     }
 
+    // What a run does around its two legs: the latency probes before them, and the
+    // last pings waited for after. Nothing much moves then, and it is part of the run.
+    private const int AroundLegsSeconds = 5;
+
     /// <summary>
-    /// The fastest second the meter recorded at the adapter during a speed test
+    /// What the meter saw of each run (its end, and how long its two legs took):
+    /// the fastest second logged while it ran, from the one-second samples. Those
+    /// are kept for a fortnight; for a run older than that it is the fastest
+    /// second of the minutes the run touched, marked
+    /// <see cref="MeterPeak.AtMost"/>, as other traffic in them may have been faster.
+    /// </summary>
+    public static List<MeterPeak?> MeterPeaks(string minuteFolder, string rawFolder, IReadOnlyList<(DateTime EndUtc, double Seconds)> runs)
+    {
+        var minutes = LogReader.MinutesAt(minuteFolder, runs.SelectMany(r =>
+        {
+            var (first, last) = MinutesOf(r.EndUtc, r.Seconds);
+            return Enumerable.Range(0, (int)(last - first + 1)).Select(i => first + i);
+        }));
+
+        var windows = runs.Select(r =>
+        {
+            var end = (long)Math.Floor((r.EndUtc - DateTime.UnixEpoch).TotalSeconds);
+            return (From: end - (long)Math.Ceiling(r.Seconds) - AroundLegsSeconds, To: end + 1);
+        }).ToList();
+        var seen = new (int Samples, double Peak)[runs.Count];
+        foreach (var (path, day) in LogReader.DayFiles(rawFolder))
+        {
+            var (from, until) = (day, day.AddDays(1));
+            var today = Enumerable.Range(0, runs.Count).Where(i => Local(windows[i].From) < until && Local(windows[i].To) >= from).ToList();
+            if (today.Count == 0) continue;
+            LogReader.VisitDay(path, from, until, (seconds, down, _, elapsedMs, _, flags) =>
+            {
+                if ((flags & LogFormat.FlagGap) != 0) return;
+                foreach (var i in today)
+                {
+                    if (seconds < windows[i].From || seconds > windows[i].To) continue;
+                    seen[i].Samples++;
+                    seen[i].Peak = Math.Max(seen[i].Peak, down / (elapsedMs > 0 ? elapsedMs / 1000.0 : 1));
+                }
+            });
+        }
+
+        return runs.Select((r, i) =>
+        {
+            if (MeterPeakFor(minutes, r.EndUtc, r.Seconds) is not { } atMost) return (MeterPeak?)null;
+            // A few samples of a run are not the run: the minutes answer for it then.
+            return seen[i].Samples >= r.Seconds * 0.9 && seen[i].Peak > 0 ? new MeterPeak(seen[i].Peak, false) : new MeterPeak(atMost, true);
+        }).ToList();
+
+        static DateTime Local(long unixSeconds) => DateTime.UnixEpoch.AddSeconds(unixSeconds).ToLocalTime();
+    }
+
+    /// <summary>
+    /// The fastest second the meter recorded at the adapter in the minutes of a speed test
     /// that ended at <paramref name="endUtc"/> and ran for <paramref name="seconds"/>.
     /// </summary>
     /// <remarks>

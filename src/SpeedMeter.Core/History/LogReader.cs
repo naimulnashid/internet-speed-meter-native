@@ -43,7 +43,7 @@ public static partial class LogReader
     private static partial Regex DayFile();
 
     /// <summary>Month files, oldest first, with the local month each covers.</summary>
-    public static List<(string Path, DateTime Month)> MonthFiles(string folder)
+    public static List<(string Path, DateTime Month)> MonthFiles(string folder, bool strict = false)
     {
         var list = new List<(string, DateTime)>();
         if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return list;
@@ -59,7 +59,7 @@ public static partial class LogReader
                 list.Add((path, new DateTime(year, month, 1)));
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (!strict && ex is (IOException or UnauthorizedAccessException))
         {
             // An unreadable folder reads as an empty history: the pages say so.
         }
@@ -68,7 +68,7 @@ public static partial class LogReader
     }
 
     /// <summary>Day files of the raw log, oldest first.</summary>
-    public static List<(string Path, DateTime Day)> DayFiles(string folder)
+    public static List<(string Path, DateTime Day)> DayFiles(string folder, bool strict = false)
     {
         var list = new List<(string, DateTime)>();
         if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return list;
@@ -82,18 +82,18 @@ public static partial class LogReader
                 list.Add((path, day));
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (!strict && ex is (IOException or UnauthorizedAccessException))
         {
         }
         list.Sort((a, b) => a.Item2.CompareTo(b.Item2));
         return list;
     }
 
-    /// <summary>Every record of one month file, sorted by time.</summary>
-    public static MinuteRecord[] ReadMonth(string path)
+    /// <summary>Every record of one month file, sorted by time. Null when it could not be read, which is not the same as empty.</summary>
+    public static MinuteRecord[]? ReadMonth(string path)
     {
         var bytes = LogFormat.ReadShared(path);
-        if (bytes is null) return [];
+        if (bytes is null) return null;
         var count = bytes.Length / LogFormat.MinuteRecordBytes;
         var records = new MinuteRecord[count];
         for (var i = 0; i < count; i++) records[i] = MinuteRecord.Parse(bytes, i * LogFormat.MinuteRecordBytes);
@@ -107,15 +107,16 @@ public static partial class LogReader
     /// file is named for local time, so its first and last records can belong
     /// to the neighbouring month in UTC terms.
     /// </summary>
-    public static List<MinuteRecord> ReadMinutes(string folder, DateTime fromDay, DateTime toDay)
+    /// <param name="strict">Throw when a file in the range cannot be read, for a caller whose answer must be whole. A page shows what there is.</param>
+    public static List<MinuteRecord> ReadMinutes(string folder, DateTime fromDay, DateTime toDay, bool strict = false)
     {
         var from = fromDay.Date;
         var until = toDay.Date.AddDays(1);
         var result = new List<MinuteRecord>();
-        foreach (var (path, month) in MonthFiles(folder))
+        foreach (var (path, month) in MonthFiles(folder, strict))
         {
             if (month.AddMonths(1) <= from || month > toDay.Date) continue;
-            foreach (var r in ReadMonth(path))
+            foreach (var r in ReadMonth(path) ?? (strict ? throw Unreadable(path) : []))
             {
                 var local = r.Local;
                 if (local >= from && local < until) result.Add(r);
@@ -148,7 +149,7 @@ public static partial class LogReader
         foreach (var (path, month) in MonthFiles(folder))
         {
             if (!months.Contains(month)) continue;
-            foreach (var r in ReadMonth(path))
+            foreach (var r in ReadMonth(path) ?? [])
                 if (wanted.Contains(r.UnixMinute)) found[r.UnixMinute] = r;
         }
         return found;
@@ -163,18 +164,20 @@ public static partial class LogReader
     /// A fortnight is 1.2 million samples; turning them into objects first would
     /// cost a hundred megabytes for a handful of aggregates.
     /// </summary>
-    public static int ForEachRaw(string folder, DateTime fromDay, DateTime toDay, RawVisitor visit)
+    public static int ForEachRaw(string folder, DateTime fromDay, DateTime toDay, RawVisitor visit, bool strict = false)
     {
         var from = fromDay.Date;
         var until = toDay.Date.AddDays(1);
         var seen = 0;
-        foreach (var (path, day) in DayFiles(folder))
+        foreach (var (path, day) in DayFiles(folder, strict))
         {
             if (!InWindow(day, from, until)) continue;
-            seen += VisitDay(path, from, until, visit) ?? 0;
+            seen += VisitDay(path, from, until, visit) ?? (strict ? throw Unreadable(path) : 0);
         }
         return seen;
     }
+
+    private static IOException Unreadable(string path) => new($"{path} could not be read. Another program may have it open.");
 
     /// <summary>Whether a day file can hold samples between these local times; its neighbours can, by a clock step.</summary>
     internal static bool InWindow(DateTime day, DateTime from, DateTime until) => day >= from.AddDays(-1) && day < until.AddDays(1);

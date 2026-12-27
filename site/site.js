@@ -942,6 +942,8 @@ function drawRuns(fresh = false) {
   const slice = RUNS.slice((runsPage - 1) * PAGE_SIZE, runsPage * PAGE_SIZE);
   const dash = (v) => (v == null ? '–' : v.toFixed(0));
   const pct = (f) => `${f.toFixed(1)}%`;
+  // The invented history ends where its newest run is, not today.
+  const lastRecorded = RUNS.find((r) => !r.simulated).at;
   const body = slice.map((r, i) => {
     const size = r.profile + (r.connections ? ` · ${r.connections === 1 ? 'single' : `×${r.connections}`}` : '') + (r.device ? ` · ${r.device === 'phone' ? 'phone' : 'other device'}` : '');
     const lat = r.loadedDown == null && r.loadedUp == null ? `${r.latency.toFixed(0)} ms` : `${r.latency.toFixed(0)} / ${dash(r.loadedDown)} / ${dash(r.loadedUp)} ms`;
@@ -949,7 +951,7 @@ function drawRuns(fresh = false) {
     const ran = r.tooShort ? `<td class="num warn" data-tip="Too short to be reliable">${r.downSeconds.toFixed(1)}s ⚠</td>` : `<td class="num dim">${r.downSeconds.toFixed(1)}s</td>`;
     const saw = r.device ? '<td class="num dim" data-tip="Run on another device; the meter only sees this PC">—</td>'
       : r.simulated ? '<td class="num dim" data-tip="Simulated on this page, so there was nothing for a meter to see. In the app: a dash until every minute the run touched is written.">—</td>'
-        : `<td class="num dim">${rate(r.meterSaw)}</td>`;
+        : `<td class="num dim">${lastRecorded - r.at > 14 * DAY_MS ? '≤ ' : ''}${rate(r.meterSaw)}</td>`;
     return `<tr${fresh && i === 0 && runsPage === 1 ? ' class="fresh"' : ''}><td class="mono">${stamp(r.at)}</td><td class="dim">${esc(size)}</td>
       <td class="num down">${rate(r.downBps)}</td><td class="num up">${rate(r.upBps)}</td><td class="num dim">${lat}</td>${loss}${ran}${saw}<td class="num dim">${bytes(r.downBytes + r.upBytes)}</td></tr>`;
   }).join('');
@@ -963,7 +965,7 @@ function drawRuns(fresh = false) {
   el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>When</th><th>Size</th><th class="num">Download</th><th class="num">Upload</th>
       <th class="num">Latency${info('<b>Latency</b>Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.')}</th>
       <th class="num">Loss</th><th class="num">Ran for</th>
-      <th class="num">Meter saw${info('<b>Meter saw</b>The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running.')}</th>
+      <th class="num">Meter saw${info('<b>Meter saw</b>The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.')}</th>
       <th class="num">Data spent</th></tr></thead><tbody>${body}</tbody></table></div>${pager}
     <div class="note">Results are kept in <code>speedtests.jsonl</code> beside the history, one line per run, and survive anything that keeps the history.</div>`;
   const first = (runsPage - 1) * PAGE_SIZE + 1, last = Math.min(runsPage * PAGE_SIZE, RUNS.length);

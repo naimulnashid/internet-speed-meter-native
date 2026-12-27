@@ -209,10 +209,12 @@ public sealed class SpeedTestRunner : IDisposable
                 PeakUpBps = up.Peak,
                 LatencyMs = latencyMs,
                 JitterMs = jitterMs,
-                LoadedLatencyMs = downRtts.Count > 0 ? Median(downRtts) : latencyMs,
-                LoadedUpLatencyMs = upRtts.Count > 0 ? Median(upRtts) : latencyMs,
-                LoadedJitterMs = downRtts.Count > 1 ? Jitter(downRtts) : jitterMs,
-                LoadedUpJitterMs = upRtts.Count > 1 ? Jitter(upRtts) : jitterMs,
+                // Left out when it was not measured: the idle figure in its place would
+                // say the line holds up under load, which nobody saw.
+                LoadedLatencyMs = downRtts.Count > 0 ? Median(downRtts) : null,
+                LoadedUpLatencyMs = upRtts.Count > 0 ? Median(upRtts) : null,
+                LoadedJitterMs = downRtts.Count > 1 ? Jitter(downRtts) : null,
+                LoadedUpJitterMs = upRtts.Count > 1 ? Jitter(upRtts) : null,
                 Loss = loss,
                 DownBytes = down.Transferred,
                 UpBytes = up.Transferred,
