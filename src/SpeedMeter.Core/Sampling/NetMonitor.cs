@@ -42,8 +42,8 @@ public sealed class Reading
 }
 
 /// <summary>
-/// Polls per-interface byte counters through System.Net.NetworkInformation,
-/// which sits on the IP Helper API. Deltas are divided by the measured elapsed
+/// Polls per-interface byte counters from the IP Helper API (see
+/// <see cref="InterfaceTable"/>). Deltas are divided by the measured elapsed
 /// time rather than the nominal interval, so a late tick (or a machine waking
 /// from sleep) cannot inflate the reported speed.
 /// </summary>
@@ -61,6 +61,9 @@ public sealed class NetMonitor
     private double _lastSampleSeconds;
     private bool _primed;
     private string? _autoPick;
+
+    /// <summary>Each interface's place in .NET's list, which settles a tie between idle adapters.</summary>
+    private Dictionary<string, int> _order = new(StringComparer.Ordinal);
 
     /// <summary>Physical, connected interfaces worth metering.</summary>
     public static List<AdapterInfo> ListAdapters()
@@ -91,16 +94,37 @@ public sealed class NetMonitor
     private static List<NetworkInterface> Candidates(NetworkInterface[] all)
     {
         var names = all.Select(n => n.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return all.Where(nic =>
+        return all.Where(nic => IsCandidate(nic.NetworkInterfaceType, nic.OperationalStatus, nic.Name, nic.Description ?? "", names)).ToList();
+    }
+
+    private static bool IsCandidate(NetworkInterfaceType type, OperationalStatus status, string name, string description, IReadOnlySet<string> names)
+    {
+        if (type is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) return false;
+        if (status != OperationalStatus.Up) return false;
+        if (description.Contains("Pseudo-Interface", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("Loopback", StringComparison.OrdinalIgnoreCase)
+            || description.StartsWith("WAN Miniport", StringComparison.OrdinalIgnoreCase)) return false;
+        return !IsFilterLayer(name, names);
+    }
+
+    /// <summary>The same interfaces as <see cref="Candidates"/>, in the same order, with their counters.</summary>
+    /// <remarks>
+    /// While every adapter is idle, "auto" takes the FIRST, and .NET lists them
+    /// in Windows' order of preference where the one-call table does not. So the
+    /// slow list is still asked for its order, only when an adapter comes or goes.
+    /// </remarks>
+    private List<InterfaceRow> CandidateRows()
+    {
+        var all = InterfaceTable.Read();
+        var names = all.Select(r => r.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var rows = all.Where(r => IsCandidate(r.Type, r.Status, r.Name, r.Description, names)).ToList();
+        if (rows.Count != _counters.Count || rows.Any(r => !_counters.ContainsKey(r.Id)))
         {
-            if (nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) return false;
-            if (nic.OperationalStatus != OperationalStatus.Up) return false;
-            var description = nic.Description ?? "";
-            if (description.Contains("Pseudo-Interface", StringComparison.OrdinalIgnoreCase)
-                || description.Contains("Loopback", StringComparison.OrdinalIgnoreCase)
-                || description.StartsWith("WAN Miniport", StringComparison.OrdinalIgnoreCase)) return false;
-            return !IsFilterLayer(nic.Name, names);
-        }).ToList();
+            var order = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces()) order.TryAdd(nic.Id, order.Count);
+            _order = order;
+        }
+        return rows.OrderBy(r => _order.GetValueOrDefault(r.Id, int.MaxValue)).ToList();
     }
 
     /// <summary>
@@ -126,10 +150,10 @@ public sealed class NetMonitor
         var elapsed = Math.Max(0.05, now - _lastSampleSeconds);
         _lastSampleSeconds = now;
 
-        NetworkInterface[] nics;
+        List<InterfaceRow> nics;
         try
         {
-            nics = NetworkInterface.GetAllNetworkInterfaces();
+            nics = CandidateRows();
         }
         catch (NetworkInformationException)
         {
@@ -141,21 +165,9 @@ public sealed class NetMonitor
         string? bestId = null;
         var bestActivity = -1.0;
 
-        foreach (var nic in Candidates(nics))
+        foreach (var nic in nics)
         {
-
-            long received, sent;
-            try
-            {
-                var stats = nic.GetIPStatistics();
-                received = stats.BytesReceived;
-                sent = stats.BytesSent;
-            }
-            catch (Exception ex) when (ex is NetworkInformationException or PlatformNotSupportedException)
-            {
-                continue;
-            }
-
+            var (received, sent) = (nic.Received, nic.Sent);
             var isNew = !_counters.TryGetValue(nic.Id, out var counter);
             if (counter is null)
             {

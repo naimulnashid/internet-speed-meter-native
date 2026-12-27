@@ -123,34 +123,86 @@ public static class HistoryStats
     /// flagged sleep gap - because averaging across one would divide real bytes
     /// by a span that was never metered. Returns null when there were no raw
     /// samples at all.
+    /// <para>Only the newest file is still being written, so the pass is kept as
+    /// it stood before that one and taken up from there: an open page asks again
+    /// every minute, and a fortnight of finished days says the same each time. Any
+    /// change to those files, or to the window, starts it over.</para>
     /// </remarks>
     public static List<Sustained>? SustainedDown(string rawFolder, DateTime fromDay, DateTime toDay)
     {
         if (string.IsNullOrEmpty(rawFolder)) return null;
-        var rolling = SustainedWindows.Select(w => new Rolling(w)).ToArray();
-        long previous = 0;
-        var seen = LogReader.ForEachRaw(rawFolder, fromDay, toDay, (seconds, down, _, elapsedMs, _, flags) =>
+        var from = fromDay.Date;
+        var until = toDay.Date.AddDays(1);
+        var files = LogReader.DayFiles(rawFolder).Where(f => LogReader.InWindow(f.Day, from, until)).Select(f => f.Path).ToList();
+        if (files.Count == 0) return null;
+
+        var finished = files[..^1];
+        // Taken before the files are read, so a change during the read is noticed next time.
+        var key = $"{from:O}|{until:O}|" + string.Join('|', finished.Select(Stamp));
+        SustainedPass? pass;
+        lock (CacheLock) pass = _finishedDays is { } kept && kept.Key == key ? kept.Pass.Copy() : null;
+        if (pass is null)
         {
-            var broken = previous != 0 && seconds - previous > 1;
-            previous = seconds;
+            pass = new SustainedPass();
+            var complete = true;
+            foreach (var path in finished) complete &= pass.Read(path, from, until);
+            // A file that could not be read this time may well be readable the next.
+            if (complete)
+                lock (CacheLock) _finishedDays = (key, pass.Copy());
+        }
+        pass.Read(files[^1], from, until);
+        return pass.Result();
+    }
+
+    private static (string Key, SustainedPass Pass)? _finishedDays;
+
+    private static string Stamp(string path)
+    {
+        var info = new FileInfo(path);
+        return info.Exists ? $"{path}:{info.Length}:{info.LastWriteTimeUtc.Ticks}" : path;
+    }
+
+    /// <summary>The rolling averages part of the way through the raw log, day file by day file.</summary>
+    private sealed class SustainedPass
+    {
+        private Rolling[] _rolling = SustainedWindows.Select(w => new Rolling(w)).ToArray();
+        private long _previous;
+        private int _seen;
+
+        public SustainedPass Copy() => new() { _rolling = _rolling.Select(r => r.Copy()).ToArray(), _previous = _previous, _seen = _seen };
+
+        /// <summary>Takes in one day file. False when it could not be read.</summary>
+        public bool Read(string path, DateTime from, DateTime until)
+        {
+            var visited = LogReader.VisitDay(path, from, until, (seconds, down, _, elapsedMs, _, flags) => Push(seconds, down, elapsedMs, flags));
+            _seen += visited ?? 0;
+            return visited is not null;
+        }
+
+        private void Push(long seconds, uint down, ushort elapsedMs, byte flags)
+        {
+            var broken = _previous != 0 && seconds - _previous > 1;
+            _previous = seconds;
             if ((flags & LogFormat.FlagGap) != 0 || broken)
             {
-                foreach (var r in rolling) r.Reset();
+                foreach (var r in _rolling) r.Reset();
                 if ((flags & LogFormat.FlagGap) != 0) return;
             }
             // Rate, not the byte delta: a window is nominally but not exactly a second.
             var span = elapsedMs > 0 ? elapsedMs / 1000.0 : 1;
-            foreach (var r in rolling) r.Push(down / span, seconds);
-        });
-        if (seen == 0) return null;
-        return rolling.Select(r => new Sustained(r.Window, r.Best, r.BestStart is { } s ? DateTime.UnixEpoch.AddSeconds(s) : null)).ToList();
+            foreach (var r in _rolling) r.Push(down / span, seconds);
+        }
+
+        public List<Sustained>? Result() => _seen == 0
+            ? null
+            : _rolling.Select(r => new Sustained(r.Window, r.Best, r.BestStart is { } s ? DateTime.UnixEpoch.AddSeconds(s) : null)).ToList();
     }
 
     /// <summary>A fixed-length rolling mean. Ring buffers, so every window advances in the one pass.</summary>
     private sealed class Rolling(int window)
     {
-        private readonly double[] _values = new double[window];
-        private readonly long[] _times = new long[window];
+        private double[] _values = new double[window];
+        private long[] _times = new long[window];
         private double _sum;
         private int _filled;
         private int _head;
@@ -158,6 +210,14 @@ public static class HistoryStats
         public int Window { get; } = window;
         public double Best { get; private set; }
         public long? BestStart { get; private set; }
+
+        public Rolling Copy()
+        {
+            var copy = (Rolling)MemberwiseClone();
+            copy._values = [.. _values];
+            copy._times = [.. _times];
+            return copy;
+        }
 
         public void Reset()
         {

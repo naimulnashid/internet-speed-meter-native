@@ -170,35 +170,46 @@ public static partial class LogReader
         var seen = 0;
         foreach (var (path, day) in DayFiles(folder))
         {
-            if (day < from.AddDays(-1) || day >= until.AddDays(1)) continue;
-            var bytes = LogFormat.ReadShared(path);
-            if (bytes is null) continue;
-            var count = bytes.Length / LogFormat.RawRecordBytes;
-            if (count == 0) continue;
-            // Only the order is held - one index array for the day - and files are
-            // walked oldest first, so the whole window comes out in order.
-            var keys = new long[count];
-            var order = new int[count];
-            for (var i = 0; i < count; i++)
-            {
-                keys[i] = LogFormat.ReadU32(bytes, i * LogFormat.RawRecordBytes);
-                order[i] = i;
-            }
-            Array.Sort(keys, order);
-            for (var i = 0; i < count; i++)
-            {
-                var at = order[i] * LogFormat.RawRecordBytes;
-                var seconds = keys[i];
-                var local = DateTime.UnixEpoch.AddSeconds(seconds).ToLocalTime();
-                if (local < from || local >= until) continue;
-                seen++;
-                visit(seconds,
-                    LogFormat.ReadU32(bytes, at + 4),
-                    LogFormat.ReadU32(bytes, at + 8),
-                    LogFormat.ReadU16(bytes, at + 12),
-                    bytes[at + 14],
-                    bytes[at + 15]);
-            }
+            if (!InWindow(day, from, until)) continue;
+            seen += VisitDay(path, from, until, visit) ?? 0;
+        }
+        return seen;
+    }
+
+    /// <summary>Whether a day file can hold samples between these local times; its neighbours can, by a clock step.</summary>
+    internal static bool InWindow(DateTime day, DateTime from, DateTime until) => day >= from.AddDays(-1) && day < until.AddDays(1);
+
+    /// <summary>One day file's samples in time order; how many were visited, or null when it could not be read.</summary>
+    internal static int? VisitDay(string path, DateTime from, DateTime until, RawVisitor visit)
+    {
+        var bytes = LogFormat.ReadShared(path);
+        if (bytes is null) return null;
+        var count = bytes.Length / LogFormat.RawRecordBytes;
+        if (count == 0) return 0;
+        // Only the order is held - one index array for the day - and files are
+        // walked oldest first, so the whole window comes out in order.
+        var keys = new long[count];
+        var order = new int[count];
+        for (var i = 0; i < count; i++)
+        {
+            keys[i] = LogFormat.ReadU32(bytes, i * LogFormat.RawRecordBytes);
+            order[i] = i;
+        }
+        Array.Sort(keys, order);
+        var seen = 0;
+        for (var i = 0; i < count; i++)
+        {
+            var at = order[i] * LogFormat.RawRecordBytes;
+            var seconds = keys[i];
+            var local = DateTime.UnixEpoch.AddSeconds(seconds).ToLocalTime();
+            if (local < from || local >= until) continue;
+            seen++;
+            visit(seconds,
+                LogFormat.ReadU32(bytes, at + 4),
+                LogFormat.ReadU32(bytes, at + 8),
+                LogFormat.ReadU16(bytes, at + 12),
+                bytes[at + 14],
+                bytes[at + 15]);
         }
         return seen;
     }

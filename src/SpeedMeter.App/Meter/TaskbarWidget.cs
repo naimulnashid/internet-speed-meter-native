@@ -63,6 +63,12 @@ internal sealed class TaskbarWidget : Form
     /// </summary>
     private const int IdleIntervalMs = 8;
 
+    /// <summary>
+    /// The longest an unchanged reading goes without being painted again, so
+    /// anything that disturbed the window's surface is put right by itself.
+    /// </summary>
+    private const int RepaintAnywayMs = 10_000;
+
     private MeterPalette _palette = MeterPalette.For(TextTheme.Auto);
     private UnitMode _units = UnitMode.Bytes;
     private TaskbarSide _side = TaskbarSide.Left;
@@ -73,6 +79,7 @@ internal sealed class TaskbarWidget : Form
     private int _measuredWidth;
     private bool _placed;
     private bool _dirty = true;
+    private long _paintedTick;
     private int _lastX;
     private int _lastY;
     private int _lastWidth;
@@ -202,9 +209,12 @@ internal sealed class TaskbarWidget : Form
     /// <summary>A new reading. The repaint itself happens in <see cref="Sync"/>.</summary>
     public WidgetPlacement Update(double downBytesPerSecond, double upBytesPerSecond)
     {
+        // An idle line reads the same for minutes on end: painted once, not every second.
+        if (Format.SpeedLong(downBytesPerSecond, _units) != Format.SpeedLong(_down, _units)
+            || Format.SpeedLong(upBytesPerSecond, _units) != Format.SpeedLong(_up, _units)
+            || Environment.TickCount64 - _paintedTick >= RepaintAnywayMs) _dirty = true;
         _down = downBytesPerSecond;
         _up = upBytesPerSecond;
-        _dirty = true;
         return Sync();
     }
 
@@ -249,7 +259,9 @@ internal sealed class TaskbarWidget : Form
         }
 
         var resized = width != _lastWidth || height != _lastHeight;
-        var moved = x != _lastX || y != _lastY;
+        // Windows can move the window itself (a display change), so where it is
+        // counts as well as where it was last put.
+        var moved = x != _lastX || y != _lastY || (_placed && (Location.X != x || Location.Y != y));
 
         // Repaint only once a meaningful sliver is on screen: no point drawing into
         // the two-pixel stub of a parked taskbar, but early enough that nothing pops.
@@ -534,6 +546,7 @@ internal sealed class TaskbarWidget : Form
 
     private void RenderFrame(int width, int height, int screenX, int screenY)
     {
+        _paintedTick = Environment.TickCount64;
         using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(bitmap))
         {

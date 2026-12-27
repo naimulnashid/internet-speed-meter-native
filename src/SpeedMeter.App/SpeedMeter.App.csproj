@@ -57,7 +57,30 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>none</DebugType>
+    <!-- Compiled ahead of time, so the dashboard's window opens in about 0.37 s
+         rather than 0.48, for a fifth less processor time (medians of nine
+         launches, 2026-12-27). Applies to publish only. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The whole Windows API projection, of which the app calls a sliver:
+         compiled, it adds 32 MB. What is called is compiled as it is needed. -->
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
+
+  <!-- Parts of .NET that nothing here loads: the WinForms designer, Visual
+       Basic, and the debugger's side of the runtime (13 MB). Dropped from the
+       lists the publish and SpeedMeter.deps.json are both made from: a file
+       deleted afterwards but still listed there stops the app starting.
+       Debug builds keep them, and so stay debuggable. -->
+  <Target Name="DropUnusedRuntimeFiles" AfterTargets="ResolveRuntimePackAssets" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <_UnusedRuntimeFile Include="@(RuntimePackAsset)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(System\.Windows\.Forms\.Design(\.Editors)?|Microsoft\.VisualBasic(\.Core|\.Forms)?|Microsoft\.DiaSymReader\.Native\.amd64|mscordbi|mscordaccore.*)$'))" />
+      <RuntimePackAsset Remove="@(_UnusedRuntimeFile)" />
+      <ReferenceCopyLocalPaths Remove="@(_UnusedRuntimeFile)" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="DropSymbolsFromPublish" AfterTargets="Publish">
     <ItemGroup>
