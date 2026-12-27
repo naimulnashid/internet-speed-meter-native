@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.UI.Dispatching;
-using Microsoft.Windows.AppLifecycle;
 using SpeedMeter.App.Meter;
 using SpeedMeter.App.State;
 using SpeedMeter.Core;
@@ -70,21 +69,11 @@ public static class Program
         return at >= 0 && at + 1 < list.Count ? list[at + 1].ToLowerInvariant() : null;
     }
 
-    /// <summary>Splits a command line the way the process received it (no quoting is ever needed here).</summary>
-    internal static string[] SplitArguments(string? line) => (line ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
     /* ------------------------------------------------------------- Meter */
 
     private static int MeterMain(string[] args)
     {
-        var instance = AppInstance.FindOrRegisterForKey("InternetSpeedMeterNative.Meter." + InstanceSuffix);
-        if (!instance.IsCurrent)
-        {
-            instance.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs()).AsTask().Wait();
-            return 0;
-        }
-        // A second launch of the meter is someone asking for the window.
-        instance.Activated += (_, e) => OpenDashboard(e.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch ? PageFrom(SplitArguments(launch.Arguments)) : null);
+        if (SingleInstance.Claim("InternetSpeedMeterNative.Meter." + InstanceSuffix, PageFrom(args) ?? "") is not { } instance) return 0;
 
         if (!AppPaths.IsRedirected && !TakeOverFromOldMeter()) return 0;
 
@@ -98,6 +87,19 @@ public static class Program
         using var host = new MeterHost(Ui);
         Meter = host;
         MeterLink.Serve(command => host.Post(() => host.Command(command)), Stopping.Token);
+        // A second launch of the meter is someone asking for the window. Opened
+        // from the meter's own thread, so a meter on its way out leaves the
+        // request to the launch that made it.
+        instance.Serve(page =>
+        {
+            var opened = new TaskCompletionSource();
+            host.Post(() =>
+            {
+                OpenDashboard(page is "" ? null : page);
+                opened.SetResult();
+            });
+            return opened.Task;
+        });
 
         // Started at login: the meter only, until the dashboard is asked for.
         if (!args.Contains("--tray", StringComparer.OrdinalIgnoreCase)) OpenDashboard(PageFrom(args));
@@ -172,17 +174,9 @@ public static class Program
 
     /* --------------------------------------------------------- Dashboard */
 
-    private static App? _app;
-
     private static int DashboardMain(string[] args)
     {
-        var instance = AppInstance.FindOrRegisterForKey("InternetSpeedMeterNative.Dashboard." + InstanceSuffix);
-        if (!instance.IsCurrent)
-        {
-            instance.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs()).AsTask().Wait();
-            return 0;
-        }
-        instance.Activated += (_, e) => _app?.Show(e.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch ? PageFrom(SplitArguments(launch.Arguments)) : null);
+        if (SingleInstance.Claim("InternetSpeedMeterNative.Dashboard." + InstanceSuffix, PageFrom(args) ?? "") is not { } instance) return 0;
 
         Ui = UiSettings.Load();
         // The window without a meter would show a history that is not being
@@ -204,7 +198,7 @@ public static class Program
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
-            _app = new App(page);
+            _ = new App(page, instance);
         });
         return 0;
     }
