@@ -91,15 +91,16 @@ public static class HistoryStats
         var days = new List<DayStats>();
         foreach (var (path, month) in LogReader.MonthFiles(folder)) days.AddRange(Summarise(path, month).Days);
         // A clock step can put one local date into two month files; merge, never double-list.
-        return days.GroupBy(d => d.Day).Select(Merge).OrderBy(d => d.Day).ToList();
+        return days.GroupBy(d => d.Day).Select(g => Merge(g.Key, [.. g])).OrderBy(d => d.Day).ToList();
     }
 
-    private static DayStats Merge(IGrouping<DateTime, DayStats> group)
+    /// <summary>Several days' figures as one: the fastest seconds, and everything that moved.</summary>
+    internal static DayStats Merge(DateTime day, IReadOnlyList<DayStats> group)
     {
-        if (group.Count() == 1) return group.First();
+        if (group.Count == 1) return group[0];
         var down = group.Select(d => d.Down).MaxBy(p => p.BytesPerSecond);
         var up = group.Select(d => d.Up).MaxBy(p => p.BytesPerSecond);
-        return new DayStats(group.Key, down, up,
+        return new DayStats(day, down, up,
             (ulong)group.Sum(d => (decimal)d.DownBytes), (ulong)group.Sum(d => (decimal)d.UpBytes), group.Sum(d => d.Seconds));
     }
 

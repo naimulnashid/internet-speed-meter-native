@@ -280,6 +280,7 @@ public static class Ui
         chip.PointerEntered += (_, _) => chip.Translation = new Vector3(0, -1, OnyxTheme.IsLight ? 6 : 0);
         if (OnyxTheme.IsLight) chip.Shadow = Shadow();
         chip.PointerExited += (_, _) => chip.Translation = Vector3.Zero;
+        OnyxCursor.Hand(chip);
         return chip;
     }
 
@@ -355,6 +356,7 @@ public static class Ui
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetFullDescription(button, text);
         ToolTipService.SetToolTip(button, TipContent(text));
         ToolTipService.SetPlacement(button, PlacementMode.Bottom);
+        OnyxCursor.Hand(button);
         return button;
     }
 
@@ -469,6 +471,7 @@ public static class Ui
         button.PointerEntered += (_, _) => { if (button.IsEnabled) button.Translation = new Vector3(0, -1, OnyxTheme.IsLight ? 6 : 0); };
         if (OnyxTheme.IsLight) button.Shadow = Shadow();
         button.PointerExited += (_, _) => button.Translation = Vector3.Zero;
+        OnyxCursor.Hand(button);
         return button;
     }
 
@@ -484,6 +487,7 @@ public static class Ui
         };
         link.Resources["HyperlinkButtonBackgroundPointerOver"] = OnyxTheme.TransparentBrush;
         link.Resources["HyperlinkButtonBackgroundPressed"] = OnyxTheme.TransparentBrush;
+        OnyxCursor.Hand(link);
         link.Click += (_, _) => onClick();
         return link;
     }

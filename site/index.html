@@ -227,7 +227,7 @@
       <header><h3>Fastest seconds and best sustained averages</h3>
         <button type="button" class="mini-btn" id="cards-reload">Replay loading</button>
       </header>
-      <p>The best unbroken averages come from the raw one-second samples. The records cover all of history; only the chart below follows its range. <b>Replay loading</b> shows the skeleton the page draws first, which is the page's own layout turned into shapes.</p>
+      <p>The best unbroken averages come from the raw one-second samples. The records cover all of history; only the daily peak below follows a range. <b>Replay loading</b> shows the skeleton the page draws first, which is the page's own layout turned into shapes.</p>
       <div class="figs" id="v-figs"></div>
     </article>
 
@@ -236,12 +236,17 @@
         <div class="seg seg-sm" id="peak-range" role="radiogroup" aria-label="Days shown">
           <button role="radio" aria-checked="false" data-range="7">7 days</button>
           <button role="radio" aria-checked="true" data-range="30">30 days</button>
-          <button role="radio" aria-checked="false" data-range="90">90 days</button>
-          <button role="radio" aria-checked="false" data-range="all">All days</button>
         </div>
       </header>
-      <p>The fastest second of each day, down and up <b>side by side</b> rather than stacked: two directions, not two parts of a whole. A day the meter never ran is an empty slot that says "Nothing recorded", never a zero. Hover a day for what moved and how long the meter ran. This history's line was upgraded part-way through, and the step shows.</p>
+      <p>The fastest second of each day, down and up <b>side by side</b> rather than stacked: two directions, not two parts of a whole. A day the meter never ran is an empty slot that says "Nothing recorded", never a zero. Hover a day for what moved and how long the meter ran.</p>
       <div class="chart" id="v-peak"></div>
+      <div class="legend"><span><i class="sw-down"></i>Down</span><span><i class="sw-up"></i>Up</span></div>
+    </article>
+
+    <article class="viz wide">
+      <header><h3>Trend</h3></header>
+      <p>The same fastest seconds over <b>all of history</b>, a line each way: a point a day, and a point a week once there are more than six months. This history's line was upgraded part-way through, and the step shows.</p>
+      <div class="chart" id="v-trend"></div>
       <div class="legend"><span><i class="sw-down"></i>Down</span><span><i class="sw-up"></i>Up</span></div>
     </article>
 
@@ -348,7 +353,7 @@
         <li>Today's fastest second down and up, and the fastest ever, each with its minute.</li>
         <li>Best sustained 10 s, 1 min and 5 min download averages.</li>
         <li><b>On record</b>: how many days the history covers, and since when.</li>
-        <li>The daily peak over 7, 30 or 90 days or everything; the choice is remembered.</li>
+        <li>The daily peak over 7 or 30 days, and the trend over all of history.</li>
         <li>These are observed speeds, what actually crossed the adapter, never a line rate. The page says so.</li>
       </ul>
     </div>

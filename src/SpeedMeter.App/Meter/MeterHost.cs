@@ -66,7 +66,7 @@ internal sealed class MeterHost : ApplicationContext
 
         _flyout = new FlyoutForm();
         _flyout.SetPalette(_palette);
-        _flyout.OpenDashboard += () => Program.OpenDashboard(null);
+        _flyout.OpenDashboard += () => Program.OpenDashboard();
         _flyout.OpenSpeedTest += () => Program.OpenDashboard("test");
 
         _widget = new TaskbarWidget();
@@ -345,7 +345,7 @@ internal sealed class MeterHost : ApplicationContext
     private void OpenFromDoubleClick()
     {
         _flyout.Hide();
-        Program.OpenDashboard(null);
+        Program.OpenDashboard();
     }
 
     private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
@@ -386,7 +386,7 @@ internal sealed class MeterHost : ApplicationContext
         // items in the middle are this app's own.
         var spec = new TrayMenuSpec(
             "Internet Speed Meter",
-            () => Program.OpenDashboard(null),
+            () => Program.OpenDashboard(),
             Program.Exit,
             () => StartupRegistration.IsEnabled,
             () =>

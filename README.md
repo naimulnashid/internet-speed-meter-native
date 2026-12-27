@@ -29,9 +29,9 @@ the last minute as a graph, and this session's totals.
 **The dashboard.** Double-click, or pick *Open Internet Speed Meter*, for the window:
 
 - **Speed**: the fastest second today and ever, each way; the best sustained
-  10 s, 1 min and 5 min download averages; and the fastest second of every
-  day, over a week, a month, three months or everything. These are observed
-  speeds - what actually crossed the adapter - not a line rate.
+  10 s, 1 min and 5 min download averages; the fastest second of every day
+  over a week or a month; and the trend of both directions over all of history.
+  These are observed speeds - what actually crossed the adapter - not a line rate.
 - **Test**: an active speed test against speed.cloudflare.com, parallel or
   single-connection, with latency measured idle and under load (so
   bufferbloat shows), jitter, and packet loss from ICMP. Every run is kept,
@@ -40,7 +40,7 @@ the last minute as a graph, and this session's totals.
 
 ![The Test page: test size, the dial, the result cards and every previous run](docs/screenshots/test.webp)
 
-Dark, light, or follow Windows; page zoom with Ctrl+Plus/Minus and Ctrl+wheel;
+Dark or light in one click, or follow Windows; page zoom with Ctrl+Plus/Minus and Ctrl+wheel;
 loading skeletons that are the page's own layout; a pager that jumps to any
 page of the run history.
 
@@ -95,9 +95,9 @@ Re-running the installer otherwise keeps the folders it has.
 | | |
 |---|---|
 | Click the taskbar numbers or the tray icon | details panel |
-| Double-click either, or *Open Internet Speed Meter* | the dashboard |
+| Double-click either, or *Open Internet Speed Meter* | the dashboard, on its Speed page |
 | Right-click either | the menu: open, run a speed test, what to show and where, adapter, units, icon layout, start at login, exit |
-| The dashboard's ⚙ menu | theme, units, notifications, zoom, export history as CSV, open the history folder, exit |
+| The dashboard's ⚙ menu | theme, units, refresh, start at login, notifications, zoom, export history as CSV, open the history folder, exit |
 
 Closing the dashboard leaves the meter running. *Exit*, from either menu,
 stops both.

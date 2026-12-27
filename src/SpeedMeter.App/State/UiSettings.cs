@@ -20,9 +20,6 @@ public sealed class UiSettings
     /// <summary>Page zoom, 0.5 to 2: Ctrl+Plus / Ctrl+Minus / Ctrl+0, as in a browser.</summary>
     public double Zoom { get; set; } = 1;
 
-    /// <summary>The page the window opens on: "speed" or "test".</summary>
-    public string Page { get; set; } = "speed";
-
     /// <summary>The daily peak chart's range, in days.</summary>
     public int RangeDays { get; set; } = Ranges.Default;
 

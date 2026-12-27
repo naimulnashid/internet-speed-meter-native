@@ -25,12 +25,13 @@ public static class Placeholder
         var range = Ranges.Parse(rangeDays);
         var today = DateTime.Now.Date;
         var at = DateTime.UtcNow;
-        var days = Enumerable.Range(0, Math.Min(range, 120)).Reverse()
+        var history = Enumerable.Range(0, 120).Reverse()
             .Select(i => (today.AddDays(-i), (DayStats?)new DayStats(today.AddDays(-i), new Peak((60 + i % 7 * 5) * Mbps, at), new Peak(18 * Mbps, at), 4_000_000_000, 300_000_000, 60_000)))
             .ToList();
+        var days = history.TakeLast(range).ToList();
         return new SpeedData(units, new Peak(94.2 * Mbps, at), new Peak(19.6 * Mbps, at), new Peak(98.7 * Mbps, at), new Peak(21.3 * Mbps, at),
             [new Sustained(10, 92.1 * Mbps, at), new Sustained(60, 88.4 * Mbps, at), new Sustained(300, 71.9 * Mbps, at)],
-            days, range, today.AddDays(-119), 112, true, "", null);
+            days, range, [.. history.Select(d => new TrendPoint(d.Item1, d.Item1, d.Item2))], today.AddDays(-119), 112, true, "", null);
     }
 
     public static TestData Test(UnitMode units)

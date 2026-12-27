@@ -405,12 +405,15 @@ td[data-tip] { text-decoration: underline dotted var(--text-faint); text-underli
 
 /* dashboard top bar */
 .dash-top { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+/* The app's bar: white on the light page, black on the dark one. */
+[data-theme="light"] .dash-top { background: var(--bg-panel); }
 .dash-top .tab { padding: 5px 12px; border-radius: 8px; color: var(--text-dim); font-size: 15px; }
 .dash-top .tab.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-bright); }
 .dash-top .src { margin-left: auto; color: var(--text-faint); font-size: 13px; }
 .dash-top .d { color: var(--down); font-weight: 600; font-size: 14px; margin-left: 10px; }
 .dash-top .u { color: var(--up); font-weight: 600; font-size: 14px; margin-left: 14px; }
-.dash-top .gear { margin-left: 18px; width: 30px; height: 30px; border: 1px solid var(--border-strong); border-radius: 50%; display: grid; place-items: center; color: var(--text-dim); }
+.dash-top .rule { width: 1px; height: 20px; margin: 0 6px 0 14px; background: var(--border-strong); }
+.dash-top .gear { width: 30px; height: 30px; border: 1px solid var(--border-strong); border-radius: 50%; display: grid; place-items: center; color: var(--text-dim); }
 
 /* toasts */
 .toasts { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }

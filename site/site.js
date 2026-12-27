@@ -513,6 +513,7 @@ function gearMenu() {
   return [
     ['Theme', { sub: [['Dark', { check: !isLight(), act: 'theme:dark' }], ['Light', { check: isLight(), act: 'theme:light' }], ['Use Windows setting', { check: false, act: 'theme:system' }]] }],
     ['Units', { sub: [['Bits (Kbps, Mbps)', { check: units === 'bits', act: 'units:bits' }], ['Bytes (KB/s, MB/s)', { check: units === 'bytes', act: 'units:bytes' }]] }],
+    ['Refresh', { kb: 'F5' }],
     '-', ['Start at login', { check: true }], ['Notify when recording stops', { check: true }], ['Notify when a test ends while closed', { check: true }], '-',
     ['Zoom in', { kb: 'Ctrl+Plus' }], ['Zoom out', { kb: 'Ctrl+Minus' }], ['Reset zoom (100%)', { kb: 'Ctrl+0' }], '-',
     ['Export history as CSV…'], ['Open history folder'], ['Open raw samples folder'], ['Open settings folder'], '-', ['Exit'],
@@ -606,6 +607,54 @@ function drawPeak() {
       : 'Nothing recorded'), e.clientX, e.clientY);
   });
   svg.addEventListener('pointerleave', () => { wash.setAttribute('visibility', 'hidden'); hideTip(); });
+}
+
+/* ------------------------------------------------------------------ Speed page: trend (SpeedTrendChart.cs) */
+
+/** A point a day up to 180 days, then each Saturday-to-Friday week's fastest day (SpeedTrend.cs). */
+function trendPoints() {
+  if (HISTORY.length <= 180) return HISTORY.map((d) => ({ from: d.day, to: d.day, stats: d.stats }));
+  const weeks = [];
+  HISTORY.forEach((d, i) => {
+    if (!i || d.day.getDay() === 6) weeks.push({ from: d.day, to: d.day, stats: null });
+    const w = weeks[weeks.length - 1];
+    w.to = d.day;
+    if (!d.stats) return;
+    const best = (a, b) => (a && a.bps >= b.bps ? a : b);
+    w.stats = { down: best(w.stats?.down, d.stats.down), up: best(w.stats?.up, d.stats.up) };
+  });
+  return weeks;
+}
+
+function drawTrend() {
+  const W = 1000, H = 320, L = 86, R = 28, T = 8, B = 30;
+  const pts = trendPoints();
+  const ticks = niceTicks(Math.max(...pts.map((p) => (p.stats ? Math.max(p.stats.down.bps, p.stats.up.bps) : 0))));
+  const top = ticks[ticks.length - 1], pb = H - B;
+  const x = (i) => L + (i / (pts.length - 1)) * (W - L - R);
+  const y = (v) => pb - (v / top) * (pb - T);
+  const line = (dir, color) => {
+    // Straight across a time with no recording, never down to zero.
+    const at = pts.map((p, i) => (p.stats ? [x(i), y(p.stats[dir].bps)] : null)).filter(Boolean);
+    const d = at.map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${b.toFixed(1)}`).join('');
+    return `<path d="${d}L${at[at.length - 1][0].toFixed(1)},${pb}L${at[0][0].toFixed(1)},${pb}Z" fill="${color}" opacity="0.14"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+  };
+  const every = Math.max(1, Math.ceil(pts.length / 13));
+  const labels = pts.map((p, i) => ((pts.length - 1 - i) % every ? '' : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${dayShort(p.from)}</text>`)).join('');
+  const el = document.getElementById('v-trend');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The fastest seconds over all history, down and up">
+    ${yAxis(ticks, L, W - R, y)}<g>${line('down', 'var(--down)')}${line('up', 'var(--up)')}</g>${labels}
+    <line id="trend-cursor" y1="${T}" y2="${pb}" stroke="var(--text-faint)" stroke-dasharray="4 4" visibility="hidden"/></svg>`;
+  const svg = el.querySelector('svg'), cursor = el.querySelector('#trend-cursor');
+  svg.addEventListener('pointermove', (e) => {
+    const i = Math.min(pts.length - 1, Math.max(0, Math.round(((svgX(svg, e) - L) / (W - L - R)) * (pts.length - 1))));
+    cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i)); cursor.setAttribute('visibility', 'visible');
+    const { from, to, stats: s } = pts[i];
+    showTip(`<b>${from === to ? dayLong(from) : `${dayShort(from)} to ${dayShort(to)} ${to.getFullYear()}`}</b>` + (s
+      ? tipRow('var(--down)', 'Peak down', rate(s.down.bps)) + tipRow('var(--up)', 'Peak up', rate(s.up.bps))
+      : 'Not recorded'), e.clientX, e.clientY);
+  });
+  svg.addEventListener('pointerleave', () => { cursor.setAttribute('visibility', 'hidden'); hideTip(); });
 }
 
 /* ------------------------------------------------------------------ Test page: the gauge (Gauge.cs) */
@@ -990,7 +1039,7 @@ function drawConn() {
 
 function drawDashTop() {
   document.getElementById('v-dashtop').innerHTML = `<span class="tab on">Speed</span><span class="tab">Test</span>
-    <span class="src">Wi-Fi</span><span class="d">↓ ${speedLong(live.down)}</span><span class="u">↑ ${speedLong(live.up)}</span><span class="gear" aria-hidden="true">⚙</span>`;
+    <span class="src">Wi-Fi</span><span class="d">↓ ${speedLong(live.down)}</span><span class="u">↑ ${speedLong(live.up)}</span><span class="rule"></span><span class="gear" aria-hidden="true">${isLight() ? '☾' : '☀'}</span><span class="gear" aria-hidden="true">⚙</span>`;
 }
 
 function drawToasts() {
@@ -1005,7 +1054,7 @@ function drawToasts() {
 
 /** Everything that shows a rate: redrawn on a units or theme change. */
 function drawAll() {
-  drawTaskbars(); drawIcon(); drawFlyouts(); drawMenus(); drawFigs(); drawPeak(); drawLegs();
+  drawTaskbars(); drawIcon(); drawFlyouts(); drawMenus(); drawFigs(); drawPeak(); drawTrend(); drawLegs();
   testGauge.rebuild(); dialGauge.rebuild(); setDial(); drawTest(); drawConn(); drawRuns(); drawDashTop(); drawToasts();
 }
 
@@ -1111,7 +1160,7 @@ document.addEventListener('DOMContentLoaded', () => {
   seg('tb-theme', (b) => { meterState.tbTheme = b.dataset.v; drawTaskbars(); });
   seg('tb-side', (b) => { meterState.side = b.dataset.v; drawTaskbars(); drawMenus(); });
   seg('ico-layout', (b) => { meterState.layout = b.dataset.v; drawIcon(); drawTaskbars(); drawMenus(); });
-  seg('peak-range', (b) => { peakRange = b.dataset.range === 'all' ? 36500 : +b.dataset.range; drawPeak(); });
+  seg('peak-range', (b) => { peakRange = +b.dataset.range; drawPeak(); });
   document.getElementById('ico-unit').addEventListener('change', (e) => { meterState.unitLetters = e.target.checked; drawIcon(); drawTaskbars(); drawMenus(); });
   document.getElementById('ico-uptop').addEventListener('change', (e) => { meterState.upTop = e.target.checked; drawIcon(); drawTaskbars(); drawMenus(); });
 

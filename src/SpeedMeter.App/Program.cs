@@ -91,10 +91,10 @@ public static class Program
         // A second launch of the meter is someone asking for the window. Opened
         // from the meter's own thread, so a meter on its way out leaves the
         // request to the launch that made it.
-        instance.Serve(host.Post, page => OpenDashboard(page is "" ? null : page));
+        instance.Serve(host.Post, page => OpenDashboard(page is "" ? "speed" : page));
 
         // Started at login: the meter only, until the dashboard is asked for.
-        if (!args.Contains("--tray", StringComparer.OrdinalIgnoreCase)) OpenDashboard(PageFrom(args));
+        if (!args.Contains("--tray", StringComparer.OrdinalIgnoreCase)) OpenDashboard(PageFrom(args) ?? "speed");
 
         Forms.Application.Run(host);
         Stopping.Cancel();
@@ -147,15 +147,17 @@ public static class Program
     }
 
     /// <summary>
-    /// Opens the dashboard on <paramref name="page"/> ("speed", "test") when
-    /// given: a new dashboard process, which hands itself to one already open.
+    /// Opens the dashboard on <paramref name="page"/>, "speed" or "test": a new
+    /// dashboard process, which hands itself to one already open. Speed unless
+    /// the test was asked for: "Open Internet Speed Meter" once went to
+    /// whichever page was looked at last, the same place as "Speed test".
     /// Any thread.
     /// </summary>
-    public static void OpenDashboard(string? page)
+    public static void OpenDashboard(string page = "speed")
     {
         try
         {
-            var arguments = page is null ? "--dashboard" : $"--dashboard --page {page}";
+            var arguments = $"--dashboard --page {page}";
             using var started = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, arguments) { UseShellExecute = false });
             // The click was on the meter, so the right to come forward is the
             // meter's: passed on, or the window can open behind what is in front.
