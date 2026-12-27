@@ -68,6 +68,12 @@ public static class HistoryStats
     }
 
     /// <summary>Minute records grouped into local days, oldest first.</summary>
+    /// <remarks>
+    /// A minute with a gap in it gives its traffic but not its peak: a stall can
+    /// leave several seconds' bytes against one, and the minute does not say
+    /// which second that was. It costs little, as a day's fastest second is
+    /// hardly ever beside a gap.
+    /// </remarks>
     public static List<DayStats> ByDay(IEnumerable<MinuteRecord> records)
     {
         var days = new SortedDictionary<DateTime, (Peak Down, Peak Up, ulong DownBytes, ulong UpBytes, int Seconds)>();
@@ -75,8 +81,11 @@ public static class HistoryStats
         {
             var key = r.Local.Date;
             days.TryGetValue(key, out var d);
-            if (r.MaxDownBps > d.Down.BytesPerSecond || d.Down.AtUtc is null && r.MaxDownBps > 0) d.Down = new Peak(r.MaxDownBps, r.Utc);
-            if (r.MaxUpBps > d.Up.BytesPerSecond || d.Up.AtUtc is null && r.MaxUpBps > 0) d.Up = new Peak(r.MaxUpBps, r.Utc);
+            if ((r.Flags & LogFormat.FlagGap) == 0)
+            {
+                if (r.MaxDownBps > d.Down.BytesPerSecond) d.Down = new Peak(r.MaxDownBps, r.Utc);
+                if (r.MaxUpBps > d.Up.BytesPerSecond) d.Up = new Peak(r.MaxUpBps, r.Utc);
+            }
             d.DownBytes += r.DownBytes;
             d.UpBytes += r.UpBytes;
             d.Seconds += r.Samples;

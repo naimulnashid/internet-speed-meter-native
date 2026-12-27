@@ -47,6 +47,14 @@ public sealed class Reading
 /// time rather than the nominal interval, so a late tick (or a machine waking
 /// from sleep) cannot inflate the reported speed.
 /// </summary>
+/// <remarks>
+/// A window runs from BEFORE one read of the counters to AFTER the next, so it
+/// is never shorter than the traffic it holds. Timed from one side only, a PC
+/// that stalled between the clock and the counters had several seconds' bytes
+/// divided by one: the likely cause of a 1.08 Gbps "second" in the middle of a
+/// steady 188 Mbps. The read takes about 0.4 ms, so a normal window is
+/// overstated by a twentieth of a percent.
+/// </remarks>
 public sealed class NetMonitor
 {
     private sealed class Counter
@@ -57,13 +65,28 @@ public sealed class NetMonitor
     }
 
     private readonly Dictionary<string, Counter> _counters = new(StringComparer.Ordinal);
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private double _lastSampleSeconds;
+    private readonly Func<double> _clock;
+    private readonly Func<List<InterfaceRow>> _read;
+    private double _lastReadBegan;
     private bool _primed;
     private string? _autoPick;
 
     /// <summary>Each interface's place in .NET's list, which settles a tie between idle adapters.</summary>
     private Dictionary<string, int> _order = new(StringComparer.Ordinal);
+
+    public NetMonitor()
+    {
+        var clock = Stopwatch.StartNew();
+        _clock = () => clock.Elapsed.TotalSeconds;
+        _read = InterfaceTable.Read;
+    }
+
+    /// <summary>For the tests: a clock and counters that can stall where a real PC does.</summary>
+    internal NetMonitor(Func<double> clock, Func<List<InterfaceRow>> read)
+    {
+        _clock = clock;
+        _read = read;
+    }
 
     /// <summary>Physical, connected interfaces worth metering.</summary>
     public static List<AdapterInfo> ListAdapters()
@@ -115,7 +138,7 @@ public sealed class NetMonitor
     /// </remarks>
     private List<InterfaceRow> CandidateRows()
     {
-        var all = InterfaceTable.Read();
+        var all = _read();
         var names = all.Select(r => r.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rows = all.Where(r => IsCandidate(r.Type, r.Status, r.Name, r.Description, names)).ToList();
         if (rows.Count != _counters.Count || rows.Any(r => !_counters.ContainsKey(r.Id)))
@@ -146,10 +169,7 @@ public sealed class NetMonitor
     /// </summary>
     public Reading Sample(string adapterMode)
     {
-        var now = _clock.Elapsed.TotalSeconds;
-        var elapsed = Math.Max(0.05, now - _lastSampleSeconds);
-        _lastSampleSeconds = now;
-
+        var began = _clock();
         List<InterfaceRow> nics;
         try
         {
@@ -157,8 +177,11 @@ public sealed class NetMonitor
         }
         catch (NetworkInformationException)
         {
+            // The counters were not taken, so the next window still starts at the last ones.
             return Reading.Idle;
         }
+        var elapsed = Math.Max(0.05, _clock() - _lastReadBegan);
+        _lastReadBegan = began;
 
         var deltas = new Dictionary<string, (long Down, long Up)>(StringComparer.Ordinal);
         var names = new Dictionary<string, string>(StringComparer.Ordinal);

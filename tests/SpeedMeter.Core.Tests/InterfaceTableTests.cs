@@ -27,3 +27,56 @@ public class InterfaceTableTests
         }
     }
 }
+
+/// <summary>A reading's window is never shorter than the traffic in it, wherever the PC stalls.</summary>
+public class StallTests
+{
+    private const long PerSecond = 1_000_000;
+    private double _now;
+    private double _stallBeforeCounters, _stallAfterCounters;
+    private bool _fail;
+
+    private NetMonitor Monitor() => new(() => _now, () =>
+    {
+        _now += _stallBeforeCounters;
+        if (_fail) throw new NetworkInformationException();
+        var bytes = (long)(_now * PerSecond);
+        _now += _stallAfterCounters;
+        (_stallBeforeCounters, _stallAfterCounters) = (0, 0);
+        return [new InterfaceRow("{A}", "Wi-Fi", "Wireless", NetworkInterfaceType.Wireless80211, OperationalStatus.Up, bytes, 0)];
+    });
+
+    private double Fastest(NetMonitor monitor, int seconds)
+    {
+        double fastest = 0;
+        for (var i = 0; i < seconds; i++)
+        {
+            _now += 1;
+            fastest = Math.Max(fastest, monitor.Sample(MeterSettings.AdapterAuto).DownBytesPerSecond);
+        }
+        return fastest;
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(5, 0)]
+    [InlineData(0, 5)]
+    public void A_steady_line_never_reads_faster_than_it_is(double before, double after)
+    {
+        var monitor = Monitor();
+        Fastest(monitor, 3);
+        (_stallBeforeCounters, _stallAfterCounters) = (before, after);
+        Assert.Equal(PerSecond, Fastest(monitor, 5), 0.01);
+    }
+
+    [Fact]
+    public void Nor_after_a_reading_that_failed()
+    {
+        var monitor = Monitor();
+        Fastest(monitor, 3);
+        _fail = true;
+        Assert.Equal(0, Fastest(monitor, 2));
+        _fail = false;
+        Assert.Equal(PerSecond, Fastest(monitor, 3), 0.01);
+    }
+}

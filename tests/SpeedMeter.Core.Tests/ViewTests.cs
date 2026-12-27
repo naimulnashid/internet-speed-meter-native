@@ -107,6 +107,22 @@ public class AdapterTests
         Assert.Equal(filter, Sampling.NetMonitor.IsFilterLayer(name, Names));
 }
 
+public class PeakTests
+{
+    [Fact]
+    public void A_minute_with_a_gap_gives_its_traffic_but_not_its_peak()
+    {
+        var minute = (long)(new DateTime(2026, 11, 8, 6, 0, 0, DateTimeKind.Utc) - DateTime.UnixEpoch).TotalMinutes;
+        var day = Assert.Single(HistoryStats.ByDay(
+        [
+            new MinuteRecord(minute, 100, 10, 219, 23, 60, 60, 1, 1),
+            new MinuteRecord(minute + 1, 100, 10, 1079, 99, 56, 55, 1, 1 | Recording.LogFormat.FlagGap),
+        ]));
+        Assert.Equal((219.0, 23.0), (day.Down.BytesPerSecond, day.Up.BytesPerSecond));
+        Assert.Equal((200UL, 20UL, 116), (day.DownBytes, day.UpBytes, day.Seconds));
+    }
+}
+
 public class RangeTests
 {
     [Theory]
