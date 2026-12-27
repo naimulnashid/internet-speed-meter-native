@@ -1,7 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using SpeedMeter.App.State;
-using SpeedMeter.Core;
+using SpeedMeter.Core.View;
 
 namespace SpeedMeter.App;
 
@@ -35,29 +35,9 @@ public partial class App : Application
         var state = new AppState(_ui, Program.Ui);
         _window = new MainWindow(state);
         _window.Open(_page);
-        _instance.Serve(Show);
+        _instance.Serve(action => _ui.TryEnqueue(() => action()), Show, action => _ui.TryEnqueue(DispatcherQueuePriority.Low, () => action()));
     }
 
-    /// <summary>
-    /// Brings the window forward, on <paramref name="page"/> unless it is empty.
-    /// Done only when the window has: a window closing first ends the process
-    /// instead, and the launch that asked opens its own.
-    /// </summary>
-    private Task Show(string page)
-    {
-        var shown = new TaskCompletionSource();
-        _ui!.TryEnqueue(() =>
-        {
-            try
-            {
-                _window!.Open(page is "" ? null : page);
-                shown.SetResult();
-            }
-            catch (Exception ex)
-            {
-                shown.SetException(ex);
-            }
-        });
-        return shown.Task;
-    }
+    /// <summary>Brings the window forward, on <paramref name="page"/> unless it is empty.</summary>
+    private void Show(string page) => _window!.Open(page is "" ? null : page);
 }

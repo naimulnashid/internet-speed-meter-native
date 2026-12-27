@@ -1,9 +1,10 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Text;
 
-namespace SpeedMeter.Core;
+namespace SpeedMeter.Core.View;
 
 /// <summary>
 /// One running copy per name: the first to claim it holds it, and a later one
@@ -12,15 +13,17 @@ namespace SpeedMeter.Core;
 /// <remarks>
 /// <para>The claim is a mutex held for the life of the process, which Windows
 /// itself releases however the process ends. The Windows App SDK's AppInstance
-/// did this until 0.2.8. It can go on naming a process that has already gone, and
-/// handing over to that one waits for ever: about every third relaunch right
-/// after a close stayed behind, hidden, with no window (measured
-/// 2026-12-27).</para>
+/// does the same job but can go on naming a process that has already gone, and
+/// handing over to that one waits for ever: in Internet Speed Meter up to a
+/// third of relaunches right after a close stayed behind, hidden, with no
+/// window (measured 2026-12-27).</para>
 /// <para>A request counts as handed over only once the running copy says it has
 /// ACTED on it. One that is on its way out never says so; its pipe breaks or its
 /// mutex comes free, and the newcomer takes its place instead of being lost
 /// with it.</para>
+/// <para>Compiling it needs AllowUnsafeBlocks in the project (LibraryImport).</para>
 /// </remarks>
+[SupportedOSPlatform("windows")]
 public sealed partial class SingleInstance
 {
     /// <summary>How long a newcomer waits for a copy that holds the name but does not answer.</summary>
@@ -29,12 +32,15 @@ public sealed partial class SingleInstance
     private const string Done = "done";
     private const int RetryMs = 50;
     private const int ConnectMs = 200;
+    private const int AnyProcess = -1;
 
     private readonly string _name;
+    private readonly Action<string> _log;
 
-    private SingleInstance(string name, Mutex mutex)
+    private SingleInstance(string name, Mutex mutex, Action<string> log)
     {
         _name = name;
+        _log = log;
         // Never disposed, released or collected: held until the process ends, so
         // nobody can take the name while this copy is still finishing.
         GCHandle.Alloc(mutex);
@@ -43,17 +49,17 @@ public sealed partial class SingleInstance
     /// <summary>
     /// Claims <paramref name="name"/> for the calling thread, which must live as
     /// long as the process does. Null when the request went to the copy already
-    /// running, or when that copy never answered (logged): the caller must
-    /// then exit, never carry on as a second copy.
+    /// running, or when that copy never answered (told to <paramref name="log"/>):
+    /// the caller must then exit, never carry on as a second copy.
     /// </summary>
-    public static SingleInstance? Claim(string name, string request, TimeSpan? patience = null)
+    public static SingleInstance? Claim(string name, string request, Action<string> log, TimeSpan? patience = null)
     {
         var limit = patience ?? Patience;
         var waited = Stopwatch.StartNew();
         var mutex = new Mutex(false, @"Local\" + name);
         do
         {
-            if (TryTake(mutex)) return new SingleInstance(name, mutex);
+            if (TryTake(mutex)) return new SingleInstance(name, mutex, log);
             if (HandOver(name, request, limit - waited.Elapsed))
             {
                 mutex.Dispose();
@@ -62,9 +68,12 @@ public sealed partial class SingleInstance
         }
         while (waited.Elapsed < limit);
         mutex.Dispose();
-        AppPaths.Log("crash.log", $"single instance: the running copy of {name} did not answer in {limit.TotalSeconds:0} s");
+        log($"single instance: the running copy of {name} did not answer in {limit.TotalSeconds:0} s");
         return null;
     }
+
+    /// <summary>Not the bare name: an app may well serve a pipe of its own under that (the tray links do).</summary>
+    private static string PipeOf(string name) => name + ".Handover";
 
     private static bool TryTake(Mutex mutex)
     {
@@ -85,11 +94,12 @@ public sealed partial class SingleInstance
         if (limit <= TimeSpan.Zero) return false;
         try
         {
-            using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+            using var pipe = new NamedPipeClientStream(".", PipeOf(name), PipeDirection.InOut, PipeOptions.Asynchronous);
             pipe.Connect(ConnectMs);
             // This process was started by the user and may bring a window
-            // forward; the running copy may not, unless it is told it can.
-            if (GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out var holder)) AllowSetForegroundWindow(holder);
+            // forward; the running copy may not, unless it is told it can. Any
+            // process, because a tray answers by starting the window's own.
+            AllowSetForegroundWindow(AnyProcess);
             using var stop = new CancellationTokenSource(limit);
             pipe.Write(Encoding.UTF8.GetBytes(request + "\n"));
             using var reader = new StreamReader(pipe, Encoding.UTF8);
@@ -102,6 +112,36 @@ public sealed partial class SingleInstance
     }
 
     /// <summary>
+    /// Starts taking requests from later copies, carried out by
+    /// <paramref name="act"/> on the thread <paramref name="post"/> posts to: the
+    /// window's, or the tray's. Call it once there is something to act on.
+    /// </summary>
+    /// <remarks>
+    /// A window passes <paramref name="postLast"/> too, which posts behind
+    /// everything already waiting on that thread (a DispatcherQueue's Low
+    /// priority). A busy window can come to the request before a close that was
+    /// asked for first; answered from there, it is gone before it can say "done",
+    /// and the newcomer opens a window instead of trusting one about to go.
+    /// </remarks>
+    public void Serve(Action<Action> post, Action<string> act, Action<Action>? postLast = null) => Serve(request =>
+    {
+        var done = new TaskCompletionSource();
+        post(() =>
+        {
+            try
+            {
+                act(request);
+                (postLast ?? (answer => answer()))(done.SetResult);
+            }
+            catch (Exception ex)
+            {
+                done.SetException(ex);
+            }
+        });
+        return done.Task;
+    });
+
+    /// <summary>
     /// Starts taking requests from later copies. <paramref name="act"/> runs on a
     /// worker thread, and its task must complete only when the request has been
     /// carried out: that is what lets the newcomer go.
@@ -112,7 +152,7 @@ public sealed partial class SingleInstance
         {
             try
             {
-                using var pipe = new NamedPipeServerStream(_name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                using var pipe = new NamedPipeServerStream(PipeOf(_name), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
                 pipe.WaitForConnection();
                 using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
                 if (reader.ReadLine() is not { } request) continue;
@@ -128,18 +168,14 @@ public sealed partial class SingleInstance
             catch (Exception ex)
             {
                 // The request failed: no answer, so the newcomer tries again.
-                AppPaths.Log("crash.log", $"single instance: {ex}");
+                _log($"single instance: {ex}");
                 Thread.Sleep(RetryMs);
             }
         }
     })
     { IsBackground = true, Name = "single-instance" }.Start();
 
-    [LibraryImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetNamedPipeServerProcessId(IntPtr pipe, out uint processId);
-
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool AllowSetForegroundWindow(uint processId);
+    private static partial bool AllowSetForegroundWindow(int processId);
 }

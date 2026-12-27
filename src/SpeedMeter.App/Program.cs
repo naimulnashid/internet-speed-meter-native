@@ -3,6 +3,7 @@ using Microsoft.UI.Dispatching;
 using SpeedMeter.App.Meter;
 using SpeedMeter.App.State;
 using SpeedMeter.Core;
+using SpeedMeter.Core.View;
 using Forms = System.Windows.Forms;
 
 namespace SpeedMeter.App;
@@ -73,7 +74,7 @@ public static class Program
 
     private static int MeterMain(string[] args)
     {
-        if (SingleInstance.Claim("InternetSpeedMeterNative.Meter." + InstanceSuffix, PageFrom(args) ?? "") is not { } instance) return 0;
+        if (SingleInstance.Claim("InternetSpeedMeterNative.Meter." + InstanceSuffix, PageFrom(args) ?? "", line => AppPaths.Log("crash.log", line)) is not { } instance) return 0;
 
         if (!AppPaths.IsRedirected && !TakeOverFromOldMeter()) return 0;
 
@@ -90,16 +91,7 @@ public static class Program
         // A second launch of the meter is someone asking for the window. Opened
         // from the meter's own thread, so a meter on its way out leaves the
         // request to the launch that made it.
-        instance.Serve(page =>
-        {
-            var opened = new TaskCompletionSource();
-            host.Post(() =>
-            {
-                OpenDashboard(page is "" ? null : page);
-                opened.SetResult();
-            });
-            return opened.Task;
-        });
+        instance.Serve(host.Post, page => OpenDashboard(page is "" ? null : page));
 
         // Started at login: the meter only, until the dashboard is asked for.
         if (!args.Contains("--tray", StringComparer.OrdinalIgnoreCase)) OpenDashboard(PageFrom(args));
@@ -176,7 +168,7 @@ public static class Program
 
     private static int DashboardMain(string[] args)
     {
-        if (SingleInstance.Claim("InternetSpeedMeterNative.Dashboard." + InstanceSuffix, PageFrom(args) ?? "") is not { } instance) return 0;
+        if (SingleInstance.Claim("InternetSpeedMeterNative.Dashboard." + InstanceSuffix, PageFrom(args) ?? "", line => AppPaths.Log("crash.log", line)) is not { } instance) return 0;
 
         Ui = UiSettings.Load();
         // The window without a meter would show a history that is not being
