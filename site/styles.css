@@ -108,8 +108,8 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
 .icon-btn {
-  width: 38px; height: 38px; display: grid; place-items: center;
-  border: 1px solid var(--border-strong); border-radius: 999px;
+  width: 40px; height: 40px; display: grid; place-items: center;
+  border: 1px solid var(--border-strong); border-radius: 9px;
   background: transparent; color: var(--text-dim); cursor: pointer;
 }
 .icon-btn:hover { color: var(--text); background: var(--hover-fill); }
@@ -118,7 +118,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center;
-  padding: 9px 18px; border-radius: 999px; font-weight: 500; font-size: 15px;
+  min-height: 40px; padding: 8px 18px; border-radius: 9px; font-weight: 500; font-size: 15px;
   border: 1px solid var(--border-strong); color: var(--text); background: transparent;
   transition: background 150ms, transform 150ms;
 }
@@ -413,7 +413,7 @@ td[data-tip] { text-decoration: underline dotted var(--text-faint); text-underli
 .dash-top .d { color: var(--down); font-weight: 600; font-size: 14px; margin-left: 10px; }
 .dash-top .u { color: var(--up); font-weight: 600; font-size: 14px; margin-left: 14px; }
 .dash-top .rule { width: 1px; height: 20px; margin: 0 6px 0 14px; background: var(--border-strong); }
-.dash-top .gear { width: 30px; height: 30px; border: 1px solid var(--border-strong); border-radius: 50%; display: grid; place-items: center; color: var(--text-dim); }
+.dash-top .gear { width: 32px; height: 32px; border: 1px solid var(--border-strong); border-radius: 8px; display: grid; place-items: center; color: var(--text-dim); }
 
 /* toasts */
 .toasts { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
@@ -441,7 +441,7 @@ td[data-tip] { text-decoration: underline dotted var(--text-faint); text-underli
 .req { margin-top: 20px; padding: 16px 20px; display: grid; gap: 6px; color: var(--text-dim); font-size: 15px; }
 .req b { color: var(--text); font-weight: 600; margin-right: 6px; }
 
-.foot { margin-top: 96px; border-top: 1px solid var(--border); }
+.foot { margin-top: 96px; border-top: 1px solid var(--border-strong); }
 .foot-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 22px; padding-bottom: 28px; font-size: 13px; color: var(--text-faint); }
 
 /* tooltip */

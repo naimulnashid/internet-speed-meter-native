@@ -187,38 +187,22 @@ public sealed partial class MainWindow : Window
     {
         Root.RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark;
         PaintCaptionButtons();
-        _themeShown?.Invoke();
         UpdateChrome();
         Rebuild(keepScroll: true, quiet: true);
     }
 
-    private void PaintCaptionButtons()
-    {
-        var bar = AppWindow.TitleBar;
-        bar.ButtonBackgroundColor = Colors.Transparent;
-        bar.ButtonInactiveBackgroundColor = Colors.Transparent;
-        bar.ButtonForegroundColor = OnyxTheme.TextDimBrush.Color;
-        bar.ButtonInactiveForegroundColor = OnyxTheme.TextFaintBrush.Color;
-        bar.ButtonHoverBackgroundColor = Ui.HoverOn(OnyxTheme.TopbarBrush.Color);
-        bar.ButtonHoverForegroundColor = OnyxTheme.TextBrush.Color;
-        bar.ButtonPressedBackgroundColor = OnyxTheme.BorderStrongBrush.Color;
-        bar.ButtonPressedForegroundColor = OnyxTheme.TextBrush.Color;
-    }
+    private void PaintCaptionButtons() => OnyxFrame.PaintCaption(AppWindow);
 
     /* ------------------------------------------------------------- Shell */
 
     private void BuildShell()
     {
         Root.Background = OnyxTheme.CanvasBrush;
-        Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) });
+        Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(OnyxFrame.TitleBarHeight) });
         Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         // Title bar: draggable, the app's mark and name, room for the caption buttons.
-        var titleBar = new Grid { Background = OnyxTheme.TopbarBrush, Padding = new Thickness(16, 0, 150, 0) };
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        title.Children.Add(new Image { Width = 16, Height = 16, Source = new SvgImageSource(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.svg"))) { RasterizePixelWidth = 32, RasterizePixelHeight = 32 } });
-        title.Children.Add(Ui.Text("Internet Speed Meter", TextStyle.Caption, 500, OnyxTheme.TextFaintBrush, selectable: false));
-        titleBar.Children.Add(title);
+        var titleBar = OnyxFrame.TitleBar("Internet Speed Meter", new Image { Width = 16, Height = 16, Source = new SvgImageSource(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.svg"))) { RasterizePixelWidth = 32, RasterizePixelHeight = 32 } });
         Root.Children.Add(titleBar);
         SetTitleBar(titleBar);
 
@@ -255,25 +239,9 @@ public sealed partial class MainWindow : Window
         AddKeys();
     }
 
-    private static Border Footer()
-    {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(Ui.Text("Local only · no telemetry · a speed test is its only outbound traffic", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush));
-        var right = Ui.Text($"© {DateTime.Now.Year} Naimul Nashid · v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(right);
-        return new Border
-        {
-            Margin = new Thickness(0, 40, 0, 0),
-            Padding = new Thickness(0, 22, 0, 0),
-            // The strong one: straight on the light page, the card border is 1.01:1, unseen.
-            BorderBrush = OnyxTheme.BorderStrongBrush,
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Child = grid,
-        };
-    }
+    private static Border Footer() => OnyxFrame.Footer(
+        "Local only · no telemetry · a speed test is its only outbound traffic",
+        $"© {DateTime.Now.Year} Naimul Nashid · v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}");
 
     private void AddKeys()
     {
@@ -329,86 +297,28 @@ public sealed partial class MainWindow : Window
 
     /* ----------------------------------------------------------- Top bar */
 
-    private Border BuildTopBar()
+    private OnyxTopBar BuildTopBar()
     {
-        var grid = new Grid { ColumnSpacing = 10 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
         var nav = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         foreach (var (kind, label) in new[] { (PageKind.Speed, "Speed"), (PageKind.Test, "Test") })
         {
-            var tab = new Button
-            {
-                Content = Ui.Text(label, TextStyle.Small, 500, OnyxTheme.TextDimBrush, selectable: false),
-                Padding = new Thickness(14.4, 7.2, 14.4, 7.2),
-                CornerRadius = new CornerRadius(OnyxMetrics.RadiusSm),
-                BorderThickness = new Thickness(0),
-            };
-            tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
-            tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
             var target = kind;
-            OnyxCursor.Hand(tab);
-            tab.Click += (_, _) => Navigate(target);
-            _tabs[kind] = tab;
-            nav.Children.Add(tab);
+            _tabs[kind] = OnyxTopBar.Tab(label, () => Navigate(target));
+            nav.Children.Add(_tabs[kind]);
         }
-        grid.Children.Add(nav);
-
-        // Right to left, as the rulebook orders a top bar (ui, "Navigation" 4):
-        // settings, the theme toggle, a thin divider, then what is the app's own.
-        var readout = LiveReadout();
-        readout.HorizontalAlignment = HorizontalAlignment.Right;
-        Grid.SetColumn(readout, 1);
-        grid.Children.Add(readout);
-        var divider = new Border { Width = 1, Height = 22, Margin = new Thickness(4, 0, 4, 0), Background = OnyxTheme.BorderStrongBrush, VerticalAlignment = VerticalAlignment.Center };
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        tools.Children.Add(divider);
-        tools.Children.Add(ThemeButton());
-        tools.Children.Add(SettingsButton());
-        Grid.SetColumn(tools, 2);
-        grid.Children.Add(tools);
-
-        // Two rows when one is too narrow: decided by what the bar holds, not
-        // by a width (rulebook: ui, "Navigation" 7). The rates go under, where
-        // they have the whole width, and the buttons stay where they were.
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        void Fit()
-        {
-            if (grid.ActualWidth <= 0) return;
-            static double Natural(StackPanel group) => group.Children.Sum(c => c.DesiredSize.Width) + group.Spacing * (group.Children.Count - 1);
-            // Measured apart: once hidden, the name has no size of its own.
-            var name = Charting.ChartKit.MeasureText(_liveSource.Text, TextStyle.Caption);
-            var rates = _liveDown.DesiredSize.Width + _liveUp.DesiredSize.Width + 2 * readout.Spacing;
-            var two = Natural(nav) + rates + name + Natural(tools) + 2 * grid.ColumnSpacing + 14 > grid.ActualWidth;
-            Grid.SetRow(readout, two ? 1 : 0);
-            Grid.SetColumn(readout, two ? 0 : 1);
-            Grid.SetColumnSpan(readout, two ? 3 : 1);
-            divider.Visibility = two ? Visibility.Collapsed : Visibility.Visible;
-            grid.RowSpacing = two ? 8 : 0;
-            // The adapter's name is what gives way when even a row of its own is too narrow.
-            _liveSource.Visibility = two && rates + name > grid.ActualWidth ? Visibility.Collapsed : Visibility.Visible;
-        }
-        grid.SizeChanged += (_, _) => Fit();
-        readout.SizeChanged += (_, _) => Fit();
-
-        return new Border
-        {
-            Padding = new Thickness(40, 12, 40, 12),
-            MinHeight = 61,
-            BorderBrush = OnyxTheme.BorderBrush,
-            BorderThickness = new Thickness(0, 1, 0, 1),
-            Background = OnyxTheme.TopbarBrush,
-            Child = grid,
-        };
+        return new OnyxTopBar(nav, SettingsButton(), SetTheme, status: LiveReadout());
     }
 
     /// <summary>The meter's live reading, as on the taskbar: down, up, and the adapter.</summary>
-    private StackPanel LiveReadout()
+    private Grid LiveReadout()
     {
-        var box = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
+        // The adapter's name is what gives way when even a row of its own is too narrow.
+        var box = new Grid { ColumnSpacing = 14 };
+        box.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        box.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        box.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(_liveDown, 1);
+        Grid.SetColumn(_liveUp, 2);
         box.Children.Add(_liveSource);
         _liveSource.VerticalAlignment = VerticalAlignment.Center;
         _liveDown.MinWidth = 96;
@@ -482,56 +392,9 @@ public sealed partial class MainWindow : Window
         _zoomTimer.Start();
     }
 
-    /// <summary>
-    /// Dark or light in one click, no menu (rulebook: ui, "Navigation" 4). From
-    /// "Use Windows setting" a click picks the opposite of what is shown and
-    /// stops following Windows; Settings, Theme turns that back on.
-    /// </summary>
-    private Button ThemeButton()
-    {
-        var icon = new FontIcon { FontSize = 15, Foreground = OnyxTheme.TextDimBrush };
-        var button = RoundButton(icon);
-        void Show()
-        {
-            // The theme a click switches TO: a sun on dark, a moon on light.
-            icon.Glyph = OnyxTheme.IsLight ? "\uE708" : "\uE706";
-            var name = OnyxTheme.IsLight ? "Switch to dark theme" : "Switch to light theme";
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
-            ToolTipService.SetToolTip(button, name);
-        }
-        Show();
-        _themeShown = Show;
-        button.Click += (_, _) => SetTheme(OnyxTheme.IsLight ? "dark" : "light");
-        return button;
-    }
-
-    /// <summary>Updates the theme button after any theme change, Settings' included.</summary>
-    private Action? _themeShown;
-
-    /// <summary>The top bar's round icon button.</summary>
-    private static Button RoundButton(FontIcon icon)
-    {
-        var button = new Button
-        {
-            Content = icon,
-            Width = 34,
-            Height = 34,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(17),
-            BorderThickness = new Thickness(1),
-            Background = OnyxTheme.TransparentBrush,
-            BorderBrush = OnyxTheme.BorderStrongBrush,
-        };
-        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
-        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextFaintBrush;
-        return OnyxCursor.Hand(button);
-    }
-
     private Button SettingsButton()
     {
-        var button = RoundButton(new FontIcon { Glyph = "\uE713", FontSize = 15, Foreground = OnyxTheme.TextDimBrush });
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Settings");
-        ToolTipService.SetToolTip(button, "Settings");
+        var button = OnyxTopBar.IconButton("\uE713", "Settings");
         var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
 
         // Theme: three choices, one checked. Dark by default; System follows Windows' app mode.
@@ -731,8 +594,7 @@ public sealed partial class MainWindow : Window
         foreach (var (kind, tab) in _tabs)
         {
             var active = kind == _route;
-            tab.Background = active ? OnyxTheme.AccentDimBrush : OnyxTheme.TransparentBrush;
-            if (tab.Content is TextBlock text) text.Foreground = active ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextDimBrush;
+            OnyxTopBar.Mark(tab, active);
         }
         ShowLive(_state.Live);
     }
