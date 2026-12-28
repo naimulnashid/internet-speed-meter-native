@@ -8,6 +8,8 @@
   the screen locked or the window covered, where Capture-Window.ps1's screen
   and PrintWindow grabs come back black. Writes screenshots\<name>.png (the
   window) and screenshots\<name>.page.png (the whole page, top to bottom).
+  -FullPage <width> grows the window to the whole page at that width first, so
+  <name>.png has the title bar and top bar above the page, top to bottom.
   A capture is checked: the window's title must name the page asked for from
   first to last. The window is a real one on your screen, so a click in it, or
   another copy's request, can change the page part way, and the picture would
@@ -21,7 +23,8 @@ param(
   [string]$DataDir,
   [string]$Configuration = 'Debug',
   [ValidateSet('dark', 'light')][string]$Theme = 'dark',
-  [double]$Delay = 2.5
+  [double]$Delay = 2.5,
+  [int]$FullPage = 0
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -37,6 +40,9 @@ New-Item -ItemType Directory -Force $local | Out-Null
 Set-Content -Path (Join-Path $local 'app-settings.json') -Value ('{ "Theme": "' + $Theme + '", "TrayNoteShown": true }') -Encoding ASCII
 $env:SPEEDMETER_SETTINGS_DIR = $DataDir
 $env:SPEEDMETER_LOCAL_DIR = $local
+# Growing the window takes a few passes; a picture before they end is cut short.
+if ($FullPage -gt 0) { $Delay = [Math]::Max($Delay, 6); $env:SPEEDMETER_DEBUG_FULLPAGE = "$FullPage" }
+else { Remove-Item Env:SPEEDMETER_DEBUG_FULLPAGE -ErrorAction SilentlyContinue }
 $env:SPEEDMETER_DEBUG_SNAPSHOT_DELAY = "$Delay"
 # An invented connection card: a screenshot must never show this machine's address.
 $env:SPEEDMETER_DEBUG_FAKE_META = '1'

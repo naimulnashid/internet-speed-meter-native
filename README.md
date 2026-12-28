@@ -25,7 +25,7 @@ every chart live.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/speed-light.webp">
-  <img src="docs/screenshots/speed.webp" alt="The Speed page: today's and all-time peak down and up, the best sustained 10 seconds, 1 minute and 5 minutes, how many days are on record, and the daily peak as bars with a 30-day range menu">
+  <img src="docs/screenshots/speed.webp" alt="The Speed page: today's and all-time peak down and up, the best sustained 10 seconds, 1 minute and 5 minutes, how many days are on record, the daily peak as bars with a 30-day range menu, and the daily peak of every day as lines">
 </picture>
 
 </details>
@@ -40,7 +40,7 @@ every chart live.
 
 </details>
 
-<details>
+<details open>
 <summary><b>Details panel</b>: one click from the taskbar, on a dark and a light one</summary>
 
 ![The details panel, on a dark and a light taskbar: the live rates, the last minute as a graph, the session's totals, and links to the dashboard and the speed test](docs/screenshots/flyout.webp)
@@ -253,11 +253,12 @@ dotnet test --project tests\SpeedMeter.Core.Tests\SpeedMeter.Core.Tests.csproj
 ```powershell
 dotnet run --project src\SpeedMeter.Cli -- demo-data demo-data
 dotnet build src\SpeedMeter.App\SpeedMeter.App.csproj -c Debug -p:Platform=x64
-powershell -ExecutionPolicy Bypass -File scripts\Snapshot.ps1 -Views 'speed=speed;test=test'
+powershell -ExecutionPolicy Bypass -File scripts\Snapshot.ps1 -Views 'speed=speed' -FullPage 1707
+powershell -ExecutionPolicy Bypass -File scripts\Snapshot.ps1 -Views 'test=test'
 ```
 
 They land in `screenshots\` (git-ignored); add `-Theme light` for the light
-ones. The copies here are those as WebP. `SpeedMeter.exe --preview-icon out.png`
+ones. The copies here are `speed.png` and `test.page.png` as WebP. `SpeedMeter.exe --preview-icon out.png`
 and `--preview-flyout out.png` draw the tray icon at every size and the details
 panel, on both taskbar themes.
 
