@@ -187,10 +187,10 @@ const PROFILES = [
 const SERVERS = [
   { id: 'nearest', label: 'Nearest', name: 'Example City', host: 'speed.cloudflare.com', rtt: 0, share: 1 },
   { id: 'tokyo', label: 'Tokyo', name: 'Tokyo', host: 'librespeed.a573.net', rtt: 118, share: 0.86 },
-  { id: 'london', label: 'London', name: 'London', host: 'lon.speedtest.clouvider.net', rtt: 209, share: 0.71 },
   { id: 'frankfurt', label: 'Frankfurt', name: 'Frankfurt', host: 'fra.speedtest.clouvider.net', rtt: 230, share: 0.68 },
-  { id: 'los-angeles', label: 'Los Angeles', name: 'Los Angeles', host: 'la.speedtest.clouvider.net', rtt: 240, share: 0.64 },
+  { id: 'london', label: 'London', name: 'London', host: 'lon.speedtest.clouvider.net', rtt: 209, share: 0.71 },
   { id: 'new-york', label: 'New York', name: 'New York', host: 'nyc.speedtest.clouvider.net', rtt: 290, share: 0.58 },
+  { id: 'los-angeles', label: 'Los Angeles', name: 'Los Angeles', host: 'la.speedtest.clouvider.net', rtt: 240, share: 0.64 },
 ];
 
 /** One finished run, with the rates a run at this line and setting would get. */
@@ -817,7 +817,7 @@ function drawLegs() {
 /* ------------------------------------------------------------------ Test page: the run (TestPage.cs, simulated) */
 
 const test = {
-  profile: PROFILES[0], parallel: true, server: SERVERS[0], phase: 'ready', result: null,
+  profile: PROFILES[1], parallel: true, server: SERVERS[0], phase: 'ready', result: null,
   down: [], up: [], live: 0, moved: 0, target: 0, timer: 0, rnd: mulberry32(2026),
 };
 const PHASES = {
@@ -882,23 +882,24 @@ function drawNotes() {
   document.getElementById('t-notes').innerHTML = html;
 }
 
+/** One of the run card's drop-downs: filled once, then kept in step. */
+function choice(id, options, index, changed) {
+  const el = document.getElementById(id);
+  if (!el.options.length) {
+    el.innerHTML = options.map((o) => `<option>${esc(o)}</option>`).join('');
+    el.addEventListener('change', () => changed(el.selectedIndex));
+  }
+  el.selectedIndex = index;
+  el.disabled = busy();
+}
+
 function drawRunCard() {
   const [title, sub] = PHASES[test.phase];
   document.getElementById('t-title').textContent = title;
   document.getElementById('t-sub').textContent = test.phase === 'download' || test.phase === 'upload' ? `${sub} ${test.server.host}.` : sub;
-  const server = document.getElementById('t-server');
-  if (!server.options.length) {
-    server.innerHTML = SERVERS.map((s) => `<option value="${s.id}">${s.label}</option>`).join('');
-    server.addEventListener('change', () => { test.server = SERVERS.find((s) => s.id === server.value); });
-  }
-  server.disabled = busy();
-  const sizes = document.getElementById('t-sizes');
-  sizes.innerHTML = PROFILES.map((p) => `<button type="button" class="chip-btn" role="radio" aria-checked="${p === test.profile}" data-p="${p.id}" ${busy() ? 'disabled' : ''}>${p.label} · ${bytes(p.down + p.up)}</button>`).join('');
-  sizes.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { test.profile = PROFILES.find((p) => p.id === b.dataset.p); drawRunCard(); }));
-  const conns = document.getElementById('t-conns');
-  conns.innerHTML = `<button type="button" class="chip-btn" role="radio" aria-checked="${test.parallel}" data-c="1" ${busy() ? 'disabled' : ''} data-tip="Several transfers at once: how fast the line is">Parallel ×${test.profile.streams}</button>`
-    + `<button type="button" class="chip-btn" role="radio" aria-checked="${!test.parallel}" data-c="0" ${busy() ? 'disabled' : ''} data-tip="One transfer, as a single download gets: often well below the line, limited by window size and round trip">Single</button>`;
-  conns.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { test.parallel = b.dataset.c === '1'; drawRunCard(); }));
+  choice('t-server', SERVERS.map((s) => s.label), SERVERS.indexOf(test.server), (k) => { test.server = SERVERS[k]; });
+  choice('t-size', PROFILES.map((p) => `${p.label} · ${bytes(p.down + p.up)}`), PROFILES.indexOf(test.profile), (k) => { test.profile = PROFILES[k]; });
+  choice('t-conns', [`Parallel ×${test.profile.streams}`, 'Single'], test.parallel ? 0 : 1, (k) => { test.parallel = k === 0; });
   const go = document.getElementById('t-go');
   go.textContent = busy() ? 'Stop' : 'Start test';
   go.classList.toggle('stop', busy());
@@ -995,7 +996,7 @@ let runsPage = 1;
 let runsSort = 'when', runsAsc = false;
 const RUN_KEYS = {
   when: (r) => r.at.getTime(), server: (r) => r.server, size: (r) => r.profile, down: (r) => r.downBps, up: (r) => r.upBps, latency: (r) => r.latency,
-  loss: (r) => r.lossTotal, ran: (r) => r.downSeconds, saw: (r) => r.meterSaw,
+  loss: (r) => r.lossTotal, ran: (r) => r.downSeconds, saw: (r) => r.meterSaw, spent: (r) => r.downBytes + r.upBytes,
 };
 function sortedRuns() {
   const key = RUN_KEYS[runsSort], newest = (a, b) => b.at - a.at;
@@ -1038,8 +1039,8 @@ function drawRuns(fresh = false) {
     const saw = r.device ? '<td class="num dim" data-tip="Run on another device; the meter only sees this PC">-</td>'
       : r.simulated ? '<td class="num dim" data-tip="Simulated on this page, so there was nothing for a meter to see. In the app: a dash until every minute the run touched is written.">-</td>'
         : `<td class="num dim">${lastRecorded - r.at > 14 * DAY_MS ? '≤ ' : ''}${rate(r.meterSaw)}</td>`;
-    return `<tr${fresh && i === 0 && runsPage === 1 ? ' class="fresh"' : ''}><td class="mono">${stamp(r.at)}</td><td class="dim">${esc(r.server)}</td><td class="dim" data-tip="${bytes(r.downBytes + r.upBytes)} spent">${esc(size)}</td>
-      <td class="num down">${rate(r.downBps)}</td><td class="num up">${rate(r.upBps)}</td><td class="num dim">${lat}</td>${loss}${ran}${saw}</tr>`;
+    return `<tr${fresh && i === 0 && runsPage === 1 ? ' class="fresh"' : ''}><td class="mono">${stamp(r.at)}</td><td class="dim">${esc(r.server)}</td><td class="dim">${esc(size)}</td>
+      <td class="num down">${rate(r.downBps)}</td><td class="num up">${rate(r.upBps)}</td><td class="num dim">${lat}</td>${loss}${ran}${saw}<td class="num dim">${bytes(r.downBytes + r.upBytes)}</td></tr>`;
   }).join('');
   const info = (t) => `<span class="info" data-tip="${esc(t)}">i</span>`;
   const step = (label, to, enabled, tip) => `<button type="button" class="chip-btn" data-go="${to}" ${enabled ? '' : 'disabled'} data-tip="${tip}">${label}</button>`;
@@ -1057,8 +1058,7 @@ function drawRuns(fresh = false) {
   el.innerHTML = `<div class="table-wrap"><table><thead><tr>${th('when', 'When')}${th('server', 'Server')}${th('size', 'Size')}${th('down', 'Download', 'num')}${th('up', 'Upload', 'num')}
       ${th('latency', 'Latency', 'num', '<b>Latency</b>Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.')}
       ${th('loss', 'Loss', 'num')}${th('ran', 'Took', 'num')}
-      ${th('saw', 'Meter saw', 'num', '<b>Meter saw</b>The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.')}
-      </tr></thead><tbody>${body}</tbody></table></div>${pager}
+      ${th('saw', 'Meter saw', 'num', '<b>Meter saw</b>The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.')}${th('spent', 'Data', 'num')}</tr></thead><tbody>${body}</tbody></table></div>${pager}
     <div class="note">Results are kept in <code>speedtests.jsonl</code> beside the history, one line per run, and survive anything that keeps the history.</div>`;
   const first = (runsPage - 1) * PAGE_SIZE + 1, last = Math.min(runsPage * PAGE_SIZE, RUNS.length);
   document.getElementById('v-runs-count').textContent = `${first}–${last} of ${count(RUNS.length)}`;

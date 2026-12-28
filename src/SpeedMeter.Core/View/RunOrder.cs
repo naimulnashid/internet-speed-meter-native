@@ -4,7 +4,7 @@ using SpeedMeter.Core.SpeedTest;
 namespace SpeedMeter.Core.View;
 
 /// <summary>The columns of the runs table, each of which it can be sorted by.</summary>
-public enum RunColumn { When, Server, Size, Download, Upload, Latency, Loss, RanFor, MeterSaw }
+public enum RunColumn { When, Server, Size, Download, Upload, Latency, Loss, RanFor, MeterSaw, DataSpent }
 
 /// <summary>
 /// How the runs table is sorted. The order is taken over EVERY run before the
@@ -32,6 +32,7 @@ public static class RunOrder
             RunColumn.Loss => row.Run.Loss?.Total.Fraction,
             RunColumn.RanFor => row.Run.DownSeconds,
             RunColumn.MeterSaw => row.Saw?.BytesPerSecond,
+            RunColumn.DataSpent => row.Run.TotalBytes,
             _ => row.Run.At,
         };
 

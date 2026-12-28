@@ -33,7 +33,7 @@ the last minute as a graph, and this session's totals.
   over a week or a month as bars, and of every day on record as lines.
   These are observed speeds - what actually crossed the adapter - not a line rate.
 - **Test**: an active speed test against the nearest Cloudflare datacentre, or
-  a server in Tokyo, London, Frankfurt, Los Angeles or New York; parallel or
+  a server in Tokyo, Frankfurt, London, New York or Los Angeles; parallel or
   single-connection, with latency measured idle and under load (so
   bufferbloat shows), jitter, and packet loss from ICMP. Every run is kept
   and sorts by any column, beside the fastest second the meter itself saw at the adapter while it ran:
@@ -57,7 +57,7 @@ app, started when its window opens and gone when it closes, so its framework
 (WinUI 3) never sits in memory behind a closed window.
 
 **Nothing leaves the machine**, except a speed test you start: it transfers
-the amount it says it will (125 MB for Standard) to and from
+the amount it says it will (310 MB for Thorough, the default; 125 MB for Standard) to and from
 the server you chose: speed.cloudflare.com, or one of five public
 [LibreSpeed](https://librespeed.org) servers. The first test also asks
 speed.cloudflare.com who your provider is. No telemetry, no accounts, no update checks.
@@ -154,7 +154,7 @@ and the installer moves start-with-Windows over to this app.
 speedmeter sample [seconds] [file]          the adapters, then a line a second of what the meter sees
 speedmeter stats                            where the history is, and its records
 speedmeter export-csv <from> <to> [file] [--raw]
-speedmeter speedtest [--profile standard|thorough|heavy] [--single] [--save]
+speedmeter speedtest [--profile standard|thorough|heavy] [--single] [--server <id>] [--save]
 speedmeter demo-data <folder>               an invented history, for screenshots (a new or empty folder)
 ```
 

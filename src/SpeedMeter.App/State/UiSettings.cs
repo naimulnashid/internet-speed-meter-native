@@ -24,7 +24,7 @@ public sealed class UiSettings
     public int RangeDays { get; set; } = Ranges.Default;
 
     /// <summary>The speed test's size and connection choice, remembered between runs.</summary>
-    public string TestProfile { get; set; } = "standard";
+    public string TestProfile { get; set; } = "thorough";
 
     public bool TestParallel { get; set; } = true;
 

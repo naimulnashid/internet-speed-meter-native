@@ -246,44 +246,6 @@ public static class Ui
         };
     }
 
-    /// <summary>
-    /// A range chip. The active one is SOLID: accent-fill with white text
-    /// (4.62:1) and a glow - never the plain accent with white (3.87:1).
-    /// </summary>
-    public static Button Chip(string text, bool active)
-    {
-        var label = Text(text, TextStyle.Small, 500, active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, selectable: false);
-        var chip = new Button
-        {
-            Content = label,
-            Padding = new Thickness(13.6, 5.4, 13.6, 6.4),
-            MinWidth = 0,
-            BorderThickness = new Thickness(1),
-            Background = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TransparentBrush,
-            BorderBrush = active ? OnyxTheme.AccentFillBrush : OnyxTheme.BorderStrongBrush,
-        };
-        // A pill: half the height. WinUI does not clamp an oversized radius as
-        // CSS does, so the pill token (999) drew an ellipse; the height follows
-        // the text size and the zoom, so it is read, not fixed.
-        chip.SizeChanged += (_, e) => chip.CornerRadius = new CornerRadius(e.NewSize.Height / 2);
-        chip.Resources["ButtonBackgroundPointerOver"] = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TransparentBrush;
-        chip.Resources["ButtonBackgroundPressed"] = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TransparentBrush;
-        chip.Resources["ButtonBorderBrushPointerOver"] = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TextFaintBrush;
-        chip.Resources["ButtonBorderBrushPressed"] = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TextFaintBrush;
-        // The label's colour is set here, so WinUI's disabled fill (a speed test
-        // locks the chips) would leave white text on pale grey. Keep the look.
-        chip.Resources["ButtonBackgroundDisabled"] = active ? OnyxTheme.AccentFillBrush : OnyxTheme.TransparentBrush;
-        chip.Resources["ButtonBorderBrushDisabled"] = active ? OnyxTheme.AccentFillBrush : OnyxTheme.BorderStrongBrush;
-        chip.PointerEntered += (_, _) => { if (!active) label.Foreground = OnyxTheme.TextBrush; };
-        chip.PointerExited += (_, _) => { if (!active) label.Foreground = OnyxTheme.TextDimBrush; };
-        chip.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
-        chip.PointerEntered += (_, _) => chip.Translation = new Vector3(0, -1, OnyxTheme.IsLight ? 6 : 0);
-        if (OnyxTheme.IsLight) chip.Shadow = Shadow();
-        chip.PointerExited += (_, _) => chip.Translation = Vector3.Zero;
-        OnyxCursor.Hand(chip);
-        return chip;
-    }
-
     /// <summary>A thin share bar: the track, and a fill in the given colour.</summary>
     public static Grid ShareBar(double fraction, Brush fill, double height = 6, int delayMs = 0)
     {

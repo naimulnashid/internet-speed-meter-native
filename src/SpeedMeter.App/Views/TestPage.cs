@@ -117,46 +117,27 @@ public sealed class TestPage(PageContext ctx) : IPage
             _ => ("Ready", " "),
         };
 
-        var busy = session.Busy;
         var body = new StackPanel();
-        var sizeLabel = Parts.StatLabel("Test size");
-        sizeLabel.Margin = new Thickness(0, 0, 0, 8);
-        body.Children.Add(sizeLabel);
-        var sizes = new WrapPanel { HorizontalSpacing = 7, VerticalSpacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
-        foreach (var profile in Profile.All)
-        {
-            var chip = Ui.Chip($"{profile.Label} · {Format.Bytes(profile.TotalBytes)}", profile == session.Profile);
-            chip.IsEnabled = !busy;
-            chip.Click += (_, _) => session.SetProfile(profile);
-            sizes.Children.Add(chip);
-        }
-        body.Children.Add(sizes);
+        // One row of choices, in the order the runs table lists them.
+        var choices = new WrapPanel { HorizontalSpacing = 26, VerticalSpacing = 14, HorizontalAlignment = HorizontalAlignment.Left };
+        choices.Children.Add(Choice(session, "Server", [.. TestServer.All.Select(s => s.Label)], Array.IndexOf(TestServer.All, session.Server), i => session.SetServer(TestServer.All[i]),
+            session.Server.IsNearest
+                ? "Cloudflare, from whichever of its datacentres is nearest: how fast the line is. Another server shows what it gets to somewhere far away."
+                : $"{session.Server.Place}, run by {session.Server.RunBy}. A distant server is usually slower than the nearest, so compare its runs with each other."));
+        choices.Children.Add(Choice(session, "Test size", [.. Profile.All.Select(p => $"{p.Label} · {Format.Bytes(p.TotalBytes)}")], Array.IndexOf(Profile.All, session.Profile), i => session.SetProfile(Profile.All[i])));
+        choices.Children.Add(Choice(session, "Connections", [$"Parallel ×{session.Profile.Streams}", "Single"], session.Parallel ? 0 : 1, i => session.SetParallel(i == 0),
+            session.Parallel
+                ? "Several transfers at once: how fast the line is"
+                : "One transfer, as a single download gets: often well below the line, limited by window size and round trip"));
+        body.Children.Add(choices);
 
-        var label = Parts.StatLabel("Connections");
-        label.Margin = new Thickness(0, 22, 0, 8);
-        body.Children.Add(label);
-        var connections = new WrapPanel { HorizontalSpacing = 7, VerticalSpacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
-        var parallel = Ui.Chip($"Parallel ×{session.Profile.Streams}", session.Parallel);
-        parallel.IsEnabled = !busy;
-        parallel.Click += (_, _) => session.SetParallel(true);
-        var single = Ui.Chip("Single", !session.Parallel);
-        single.IsEnabled = !busy;
-        single.Click += (_, _) => session.SetParallel(false);
-        connections.Children.Add(parallel);
-        connections.Children.Add(single);
-        body.Children.Add(connections);
-
-        // Why the two differ, for whoever wonders; the page itself stays a single screen.
-        Ui.SetTip(parallel, "Several transfers at once: how fast the line is");
-        Ui.SetTip(single, "One transfer, as a single download gets: often well below the line, limited by window size and round trip");
-
-        _gauge = new Gauge(units) { Margin = new Thickness(0, 14, 0, 0) };
+        _gauge = new Gauge(units) { Margin = new Thickness(0, 34, 0, 0) };
         body.Children.Add(_gauge);
 
         // Hidden rather than removed at rest: its space stays reserved, so
         // starting a run does not make the card taller.
         var meter = new StackPanel { Opacity = session.Busy && session.Phase != TestPhase.Saving ? 1 : 0 };
-        _progressTrack = new Grid { Height = 6, Margin = new Thickness(0, 8, 0, 0) };
+        _progressTrack = new Grid { Height = 6, Margin = new Thickness(0, 18, 0, 0) };
         _progressTrack.Children.Add(new Border { Background = OnyxTheme.SurfaceInsetBrush, CornerRadius = new CornerRadius(3), BorderBrush = OnyxTheme.BorderBrush, BorderThickness = new Thickness(1) });
         _progressFill = new Border { CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left, Width = 0, Background = session.Phase == TestPhase.Upload ? Directions.UpBrush : Directions.DownBrush };
         _progressTrack.Children.Add(_progressFill);
@@ -179,25 +160,21 @@ public sealed class TestPage(PageContext ctx) : IPage
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(go, session.Busy ? "Stop the speed test" : "Start a speed test");
         body.Children.Add(go);
-        return Ui.Panel(title, sub, ServerPicker(session), body, rise: false);
+        return Ui.Panel(title, sub, null, body, rise: false);
     }
 
-    /// <summary>Which server the next run uses, across from the card's title so the page stays one screen.</summary>
-    private static StackPanel ServerPicker(SpeedTestSession session)
+    /// <summary>A labelled drop-down: one thing to settle before a run, and not during it.</summary>
+    private static StackPanel Choice(SpeedTestSession session, string label, IReadOnlyList<string> options, int index, Action<int> changed, string? tip = null)
     {
-        var picker = new OnyxPicker("Server", [.. TestServer.All.Select(s => s.Label)], Array.IndexOf(TestServer.All, session.Server), i => session.SetServer(TestServer.All[i])) { IsEnabled = !session.Busy };
+        var picker = new OnyxPicker(label, options, index, changed) { IsEnabled = !session.Busy, HorizontalAlignment = HorizontalAlignment.Left };
         picker.Resources["ButtonBackgroundDisabled"] = OnyxTheme.SurfaceBrush;
         picker.Resources["ButtonBorderBrushDisabled"] = OnyxTheme.BorderBrush;
         picker.Resources["ButtonForegroundDisabled"] = OnyxTheme.TextFaintBrush;
-        Ui.SetTip(picker, session.Server.IsNearest
-            ? "Cloudflare, from whichever of its datacentres is nearest: how fast the line is. Another server shows what it gets to somewhere far away."
-            : $"{session.Server.Place}, run by {session.Server.RunBy}. A distant server is usually slower than the nearest, so compare its runs with each other.");
-        var label = Parts.StatLabel("Server");
-        label.VerticalAlignment = VerticalAlignment.Center;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        row.Children.Add(label);
-        row.Children.Add(picker);
-        return row;
+        if (tip is not null) Ui.SetTip(picker, tip);
+        var stack = new StackPanel { Spacing = 8 };
+        stack.Children.Add(Parts.StatLabel(label));
+        stack.Children.Add(picker);
+        return stack;
     }
 
     /// <summary>Download over upload, each with the shape of its leg, beside the dial.</summary>
@@ -357,14 +334,13 @@ public sealed class TestPage(PageContext ctx) : IPage
             Sortable("Latency", RunColumn.Latency, ("Latency", "Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.")),
             Sortable("Loss", RunColumn.Loss), Sortable("Took", RunColumn.RanFor),
             Sortable("Meter saw", RunColumn.MeterSaw, ("Meter saw", "The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.")),
+            Sortable("Data", RunColumn.DataSpent),
         ]) { RowPadding = 11 };
         _sorted = false;
 
         foreach (var (r, seen) in data.Runs)
         {
             var size = r.Profile + (r.Connections is { } c ? $" · ×{c}" : "") + (r.Device is { } d ? $" · {(d == "phone" ? "phone" : "other device")}" : "");
-            var sizeCell = DataTable.Cell(size, OnyxTheme.TextDimBrush, numeric: false);
-            Ui.SetTip(sizeCell, $"{Format.Bytes(r.TotalBytes)} spent");
             var latency = r.LoadedLatencyMs is null && r.LoadedUpLatencyMs is null
                 ? $"{r.LatencyMs:0} ms"
                 : $"{r.LatencyMs:0} / {Dash(r.LoadedLatencyMs)} / {Dash(r.LoadedUpLatencyMs)} ms";
@@ -383,13 +359,14 @@ public sealed class TestPage(PageContext ctx) : IPage
             table.AddRow([
                 Parts.MonoCell(Format.StampIso(r.At.ToUniversalTime())),
                 DataTable.Cell(r.ServerName, OnyxTheme.TextDimBrush, numeric: false),
-                sizeCell,
+                DataTable.Cell(size, OnyxTheme.TextDimBrush, numeric: false),
                 DataTable.Cell(Format.Rate(r.DownBps, data.Units), Directions.DownBrush, 600),
                 DataTable.Cell(Format.Rate(r.UpBps, data.Units), Directions.UpBrush, 600),
                 DataTable.Cell(latency, OnyxTheme.TextDimBrush),
                 lossCell,
                 ran,
                 seenCell,
+                DataTable.Cell(Format.Bytes(r.TotalBytes), OnyxTheme.TextDimBrush),
             ]);
         }
 

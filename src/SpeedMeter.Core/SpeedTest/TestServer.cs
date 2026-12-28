@@ -16,14 +16,15 @@ public sealed record TestServer(string Id, string Label, string Place, string Ru
 
     public static readonly TestServer Nearest = new("nearest", "Nearest", "the nearest Cloudflare datacentre", "Cloudflare", "speed.cloudflare.com", null);
 
+    /// <summary>The nearest, then the far ones from the closest to the farthest.</summary>
     public static readonly TestServer[] All =
     [
         Nearest,
         new("tokyo", "Tokyo", "Tokyo, Japan", "A573", "librespeed.a573.net", "https://librespeed.a573.net/backend"),
-        new("london", "London", "London, England", "Clouvider", "lon.speedtest.clouvider.net", "https://lon.speedtest.clouvider.net/backend"),
         new("frankfurt", "Frankfurt", "Frankfurt, Germany", "Clouvider", "fra.speedtest.clouvider.net", "https://fra.speedtest.clouvider.net/backend"),
-        new("los-angeles", "Los Angeles", "Los Angeles, United States", "Clouvider", "la.speedtest.clouvider.net", "https://la.speedtest.clouvider.net/backend"),
+        new("london", "London", "London, England", "Clouvider", "lon.speedtest.clouvider.net", "https://lon.speedtest.clouvider.net/backend"),
         new("new-york", "New York", "New York, United States", "Clouvider", "nyc.speedtest.clouvider.net", "https://nyc.speedtest.clouvider.net/backend"),
+        new("los-angeles", "Los Angeles", "Los Angeles, United States", "Clouvider", "la.speedtest.clouvider.net", "https://la.speedtest.clouvider.net/backend"),
     ];
 
     /// <summary>The server of that id, or the nearest: a choice this version does not have is not an error.</summary>

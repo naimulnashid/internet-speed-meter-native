@@ -260,13 +260,13 @@
       <p>Simulated here: <b>nothing is downloaded</b>, and the run takes a few seconds instead of a real one's twenty or so. In the app the dial and the progress bar update ten times a second, and each leg's chart fills as it runs. The finished run joins the table below.</p>
       <div class="testgrid">
         <div class="tcard" id="t-run">
-          <div class="t-server"><label class="stat-label" for="t-server">Server</label><select id="t-server"></select></div>
           <div class="t-title" id="t-title">Ready</div>
           <div class="t-sub" id="t-sub">&nbsp;</div>
-          <div class="stat-label">Test size</div>
-          <div class="chips-row" id="t-sizes" role="radiogroup" aria-label="Test size"></div>
-          <div class="stat-label" style="margin-top:18px">Connections</div>
-          <div class="chips-row" id="t-conns" role="radiogroup" aria-label="Connections"></div>
+          <div class="t-choices">
+            <div><label class="stat-label" for="t-server">Server</label><select id="t-server"></select></div>
+            <div><label class="stat-label" for="t-size">Test size</label><select id="t-size"></select></div>
+            <div><label class="stat-label" for="t-conns">Connections</label><select id="t-conns"></select></div>
+          </div>
           <div class="gauge" id="t-gauge"></div>
           <div class="progress" id="t-progress"><div class="ptrack"><div class="pfill" id="t-pfill"></div></div><div class="ptext" id="t-ptext">&nbsp;</div></div>
           <div class="t-go"><button type="button" class="go-btn" id="t-go">Start test</button></div>
@@ -362,7 +362,7 @@
     <div class="feat card">
       <h3>Speed test</h3>
       <ul>
-        <li>Against the <b>nearest</b> Cloudflare datacentre, or a server in <b>Tokyo</b>, <b>London</b>, <b>Frankfurt</b>, <b>Los Angeles</b> or <b>New York</b>, for what the line gets to somewhere far away.</li>
+        <li>Against the <b>nearest</b> Cloudflare datacentre, or a server in <b>Tokyo</b>, <b>Frankfurt</b>, <b>London</b>, <b>New York</b> or <b>Los Angeles</b>, for what the line gets to somewhere far away.</li>
         <li><b>Standard</b> 125 MB, <b>Thorough</b> 310 MB or <b>Heavy</b> 620 MB, the cost shown on each choice before you start.</li>
         <li><b>Parallel</b> (six streams, how fast the line is) or <b>Single</b> (what one download gets).</li>
         <li>Latency idle and under load, on its own connection pool so probes never queue behind the transfers; bufferbloat shows as the rise.</li>

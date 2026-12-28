@@ -57,7 +57,7 @@ public sealed class Gauge : Grid
     {
         _units = units;
         _ticks = units == UnitMode.Bits ? BitTicks : ByteTicks;
-        MaxWidth = 340;
+        MaxWidth = 400;
         HorizontalAlignment = HorizontalAlignment.Center;
         var box = new Viewbox { Child = _canvas, Stretch = Stretch.Uniform };
         Children.Add(box);

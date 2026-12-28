@@ -26,8 +26,13 @@ public sealed record Column(string Header, (string Label, string Text)? Tip = nu
 /// </summary>
 public sealed class DataTable
 {
-    /// <summary>Beside a cell. Nine columns have to fit a 1707-wide window at 150% zoom.</summary>
-    private const double Gutter = 7;
+    /// <summary>
+    /// Beside a cell: with room, and in a table too narrow for that. The gaps
+    /// give way before a column has to, or the table scrolls sideways.
+    /// </summary>
+    private const double Gutter = 10, TightGutter = 3, Roomy = 1160;
+
+    private double _gutter = Gutter;
 
     /// <summary>Vertical padding of a body cell.</summary>
     public double RowPadding { get; init; } = 13;
@@ -88,7 +93,7 @@ public sealed class DataTable
             if (column.Tip is { } tip) headContent.Children.Add(Ui.InfoTip(tip.Label, tip.Text));
             var cell = new Border
             {
-                Padding = new Thickness(Gutter, 11, Gutter, 11),
+                Padding = new Thickness(_gutter, 11, _gutter, 11),
                 BorderBrush = OnyxTheme.BorderBrush,
                 BorderThickness = new Thickness(0, 0, 0, 1),
                 Child = headContent,
@@ -132,7 +137,7 @@ public sealed class DataTable
             if (content.Tag as string != "stretch")
                 content.HorizontalAlignment = _columns[i].IsLeft(i) ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             content.VerticalAlignment = VerticalAlignment.Center;
-            content.Margin = new Thickness(Gutter, RowPadding, Gutter, RowPadding);
+            content.Margin = new Thickness(_gutter, RowPadding, _gutter, RowPadding);
             // Cells stay hit-testable (a swatch carries a tooltip), so they
             // light the row too.
             content.PointerEntered += Lit;
@@ -146,12 +151,30 @@ public sealed class DataTable
     public int RowCount => _row - 1;
 
     /// <summary>The table in its sideways scroller.</summary>
-    public ScrollViewer Build() => new()
+    public ScrollViewer Build()
     {
-        Content = _grid,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-        HorizontalScrollMode = ScrollMode.Auto,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        VerticalScrollMode = ScrollMode.Disabled,
-    };
+        var scroller = new ScrollViewer
+        {
+            Content = _grid,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollMode = ScrollMode.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollMode = ScrollMode.Disabled,
+        };
+        scroller.SizeChanged += (_, e) => Space(e.NewSize.Width >= Roomy ? Gutter : TightGutter);
+        return scroller;
+    }
+
+    private void Space(double gutter)
+    {
+        if (gutter == _gutter) return;
+        _gutter = gutter;
+        foreach (var cell in _grid.Children.OfType<FrameworkElement>())
+        {
+            // The wash behind a row spans it, and has no gutter.
+            if (Grid.GetColumnSpan(cell) > 1) continue;
+            if (Grid.GetRow(cell) == 0 && cell is Border head) head.Padding = new Thickness(gutter, 11, gutter, 11);
+            else cell.Margin = new Thickness(gutter, RowPadding, gutter, RowPadding);
+        }
+    }
 }
