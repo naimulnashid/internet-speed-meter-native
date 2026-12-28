@@ -28,7 +28,7 @@ preview image, rather than keeping second copies here. The preview tags use
 absolute URLs to the deployed address, since link unfurlers need them.
 
 **Phones get the desktop layout, zoomed to fit**: the viewport tag is
-`width=1024` with no initial scale, so a phone lays the page out 1024px wide
+`width=1280` with no initial scale, so a phone lays the page out 1280px wide
 and scales it down. Desktop browsers ignore the tag.
 
 ## Build and preview
