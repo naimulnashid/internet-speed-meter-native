@@ -32,7 +32,8 @@ the last minute as a graph, and this session's totals.
   10 s, 1 min and 5 min download averages; the fastest second of every day
   over a week or a month as bars, and of every day on record as lines.
   These are observed speeds - what actually crossed the adapter - not a line rate.
-- **Test**: an active speed test against speed.cloudflare.com, parallel or
+- **Test**: an active speed test against the nearest Cloudflare datacentre, or
+  a server in Tokyo, London, Frankfurt, Los Angeles or New York; parallel or
   single-connection, with latency measured idle and under load (so
   bufferbloat shows), jitter, and packet loss from ICMP. Every run is kept
   and sorts by any column, beside the fastest second the meter itself saw at the adapter while it ran:
@@ -57,7 +58,9 @@ app, started when its window opens and gone when it closes, so its framework
 
 **Nothing leaves the machine**, except a speed test you start: it transfers
 the amount it says it will (125 MB for Standard) to and from
-speed.cloudflare.com. No telemetry, no accounts, no update checks.
+the server you chose: speed.cloudflare.com, or one of five public
+[LibreSpeed](https://librespeed.org) servers. The first test also asks
+speed.cloudflare.com who your provider is. No telemetry, no accounts, no update checks.
 
 ## Install
 

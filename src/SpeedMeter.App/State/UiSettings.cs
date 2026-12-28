@@ -28,6 +28,9 @@ public sealed class UiSettings
 
     public bool TestParallel { get; set; } = true;
 
+    /// <summary>The server a test runs against, by its id.</summary>
+    public string TestServer { get; set; } = "nearest";
+
     /// <summary>A notification when recording stops: the one failure that silently costs history.</summary>
     public bool NotifyRecording { get; set; } = true;
 

@@ -105,7 +105,7 @@
         <li><b>Read the history by local day</b><span>Stamps are stored in UTC and bucketed by local time when read, so an early-morning hour is never filed under the day before.</span></li>
         <li><b>Find the best sustained averages</b><span>Rolling 10-second, 1-minute and 5-minute windows over the raw seconds, which exist for as long as they are kept (14 days by default).</span></li>
         <li><b>Refresh when a minute lands</b><span>It polls the meter's block once a second; a new minute refreshes the page quietly, without replaying its entrance.</span></li>
-        <li><b>Run speed tests in-process</b><span>Against speed.cloudflare.com, then appended to <code>speedtests.jsonl</code> beside the history. Leaving the page does not stop a run.</span></li>
+        <li><b>Run speed tests in-process</b><span>Against the nearest Cloudflare datacentre, or a server far away if you choose one, then appended to <code>speedtests.jsonl</code> beside the history. Leaving the page does not stop a run.</span></li>
         <li><b>Go away completely</b><span>Closing the window ends the process, so its framework never sits in memory behind a closed window. A running test finishes and saves first.</span></li>
       </ol>
     </div>
@@ -260,6 +260,7 @@
       <p>Simulated here: <b>nothing is downloaded</b>, and the run takes a few seconds instead of a real one's twenty or so. In the app the dial and the progress bar update ten times a second, and each leg's chart fills as it runs. The finished run joins the table below.</p>
       <div class="testgrid">
         <div class="tcard" id="t-run">
+          <div class="t-server"><label class="stat-label" for="t-server">Server</label><select id="t-server"></select></div>
           <div class="t-title" id="t-title">Ready</div>
           <div class="t-sub" id="t-sub">&nbsp;</div>
           <div class="stat-label">Test size</div>
@@ -298,7 +299,7 @@
 
     <article class="viz">
       <header><h3>Connection</h3></header>
-      <p>Both ends of what is being measured, from <code>speed.cloudflare.com/meta</code>. The values below are documentation placeholders, not a real network.</p>
+      <p>Both ends of what is being measured, from <code>speed.cloudflare.com/meta</code>, asked only once a test starts. The values below are documentation placeholders, not a real network.</p>
       <div class="conn" id="v-conn"></div>
     </article>
 
@@ -361,7 +362,8 @@
     <div class="feat card">
       <h3>Speed test</h3>
       <ul>
-        <li>Against speed.cloudflare.com: <b>Standard</b> 125 MB, <b>Thorough</b> 310 MB or <b>Heavy</b> 620 MB, the cost shown on each choice before you start.</li>
+        <li>Against the <b>nearest</b> Cloudflare datacentre, or a server in <b>Tokyo</b>, <b>London</b>, <b>Frankfurt</b>, <b>Los Angeles</b> or <b>New York</b>, for what the line gets to somewhere far away.</li>
+        <li><b>Standard</b> 125 MB, <b>Thorough</b> 310 MB or <b>Heavy</b> 620 MB, the cost shown on each choice before you start.</li>
         <li><b>Parallel</b> (six streams, how fast the line is) or <b>Single</b> (what one download gets).</li>
         <li>Latency idle and under load, on its own connection pool so probes never queue behind the transfers; bufferbloat shows as the rise.</li>
         <li>Jitter as the median step between probes; packet loss from ICMP pings, ten a second, each counted against the phase it was sent in. No answer at all means "n/a", not 100%.</li>
@@ -374,7 +376,7 @@
       <h3>Every run, kept</h3>
       <ul>
         <li>One line per run in <code>speedtests.jsonl</code> beside the history, so it moves and survives with it.</li>
-        <li>Size and connections, both rates, the three latencies, loss, how long it ran, data spent.</li>
+        <li>The server, size and connections, both rates, the three latencies, loss, how long it ran, data spent.</li>
         <li><b>Meter saw</b>: the fastest second the meter logged at the adapter during the run.</li>
         <li>Runs from the earlier web dashboard read as they are, including ones taken on a phone.</li>
         <li>Every column sorts, over all the runs; 25 to a page, with a full pager and Go to page.</li>
@@ -457,7 +459,7 @@
 
 <footer class="foot">
   <div class="wrap foot-inner">
-    <span>Every number on this page is invented. The speed test uses Cloudflare's public endpoint; this project is not affiliated with Cloudflare.</span>
+    <span>Every number on this page is invented. The speed test uses Cloudflare's public endpoint and public LibreSpeed servers run by A573 and Clouvider; this project is not affiliated with any of them.</span>
     <span>v{{VERSION}} · <a href="https://github.com/naimulnashid/internet-speed-meter-native">GitHub</a> · <a href="https://github.com/naimulnashid/internet-speed-meter-native/blob/main/LICENSE">MIT License</a></span>
   </div>
 </footer>

@@ -79,6 +79,16 @@ public sealed record SpeedTestResult
     public string? ServerPlace { get; init; }
     public string? Protocol { get; init; }
 
+    /// <summary>
+    /// Where the run went, in a word or two for a table: "Tokyo", or the city
+    /// Cloudflare answered from, or "Cloudflare" for a run that did not save it.
+    /// </summary>
+    [JsonIgnore]
+    public string ServerName =>
+        TestServer.All.FirstOrDefault(s => !s.IsNearest && s.Host == Server) is { } chosen ? chosen.Label
+        : ServerPlace?.Split(" (")[0].Trim() is { Length: > 0 } city ? city
+        : Server == TestServer.Nearest.Host ? TestServer.Nearest.RunBy : Server;
+
     [JsonIgnore]
     public double TotalBytes => DownBytes + UpBytes;
 

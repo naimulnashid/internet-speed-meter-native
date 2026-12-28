@@ -93,7 +93,7 @@ public sealed class TestPage(PageContext ctx) : IPage
 
         foreach (var note in Notes(session)) page.Children.Add(note);
 
-        if (session.Meta is { } meta) page.Children.Add(ConnectionPanel(meta));
+        if (session.Meta is { } meta) page.Children.Add(ConnectionPanel(meta, session.Phase == TestPhase.Idle ? session.Server : session.RunServer));
         if (data.Runs.Count > 0) page.Children.Add(RunsPanel(data));
 
         session.Progress += OnProgress;
@@ -110,8 +110,8 @@ public sealed class TestPage(PageContext ctx) : IPage
         var (title, sub) = session.Phase switch
         {
             TestPhase.Latency => ("Warming up", "Timing small requests and counting lost pings."),
-            TestPhase.Download => ("Downloading", "Pulling from speed.cloudflare.com."),
-            TestPhase.Upload => ("Uploading", "Pushing to speed.cloudflare.com."),
+            TestPhase.Download => ("Downloading", $"Pulling from {session.RunServer.Host}."),
+            TestPhase.Upload => ("Uploading", $"Pushing to {session.RunServer.Host}."),
             TestPhase.Saving => ("Saving", "Writing the result beside the history."),
             TestPhase.Done => ("Done", "The result is saved below with the other runs."),
             _ => ("Ready", " "),
@@ -179,7 +179,25 @@ public sealed class TestPage(PageContext ctx) : IPage
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(go, session.Busy ? "Stop the speed test" : "Start a speed test");
         body.Children.Add(go);
-        return Ui.Panel(title, sub, null, body, rise: false);
+        return Ui.Panel(title, sub, ServerPicker(session), body, rise: false);
+    }
+
+    /// <summary>Which server the next run uses, across from the card's title so the page stays one screen.</summary>
+    private static StackPanel ServerPicker(SpeedTestSession session)
+    {
+        var picker = new OnyxPicker("Server", [.. TestServer.All.Select(s => s.Label)], Array.IndexOf(TestServer.All, session.Server), i => session.SetServer(TestServer.All[i])) { IsEnabled = !session.Busy };
+        picker.Resources["ButtonBackgroundDisabled"] = OnyxTheme.SurfaceBrush;
+        picker.Resources["ButtonBorderBrushDisabled"] = OnyxTheme.BorderBrush;
+        picker.Resources["ButtonForegroundDisabled"] = OnyxTheme.TextFaintBrush;
+        Ui.SetTip(picker, session.Server.IsNearest
+            ? "Cloudflare, from whichever of its datacentres is nearest: how fast the line is. Another server shows what it gets to somewhere far away."
+            : $"{session.Server.Place}, run by {session.Server.RunBy}. A distant server is usually slower than the nearest, so compare its runs with each other.");
+        var label = Parts.StatLabel("Server");
+        label.VerticalAlignment = VerticalAlignment.Center;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        row.Children.Add(label);
+        row.Children.Add(picker);
+        return row;
     }
 
     /// <summary>Download over upload, each with the shape of its leg, beside the dial.</summary>
@@ -260,11 +278,11 @@ public sealed class TestPage(PageContext ctx) : IPage
     {
         if (session.Phase == TestPhase.Error)
             yield return Parts.Note("The test could not finish.",
-                $"{session.Error} This needs a working internet connection and access to `speed.cloudflare.com`; a VPN, a proxy or a firewall can also refuse it.", warn: true);
+                $"{session.Error} This needs a working internet connection and access to `{session.RunServer.Host}`; a VPN, a proxy or a firewall can also refuse it.{(session.RunServer.IsNearest ? "" : " The server itself may be down: try another.")}", warn: true);
         if (session.Phase != TestPhase.Done || session.Result is not { } r) yield break;
         if (r.Bufferbloat is { } bloat && bloat >= 60)
             yield return Parts.Note($"Latency rose {bloat:0} ms while the link was busy.",
-                "That is bufferbloat: something between here and Cloudflare - usually the router, sometimes the ISP - queues packets instead of dropping them when it runs out of capacity. It is why a call breaks up when someone starts a download, and it is invisible to a latency test on an idle connection.");
+                "That is bufferbloat: something between here and the server - usually the router, sometimes the ISP - queues packets instead of dropping them when it runs out of capacity. It is why a call breaks up when someone starts a download, and it is invisible to a latency test on an idle connection.");
         if (r.TooShort)
             yield return Parts.Note("That run was too short to be reliable.",
                 $"The download lasted {r.DownSeconds:0.0}s, not long enough to reach a steady state, so the figure reflects burst and buffering as much as throughput. Try a larger test size for a number worth quoting.");
@@ -297,7 +315,7 @@ public sealed class TestPage(PageContext ctx) : IPage
         ];
     }
 
-    private static Border ConnectionPanel(ConnectionMeta meta)
+    private static Border ConnectionPanel(ConnectionMeta meta, TestServer server)
     {
         static StackPanel Column(string label, string value, string foot, bool mono = false)
         {
@@ -315,7 +333,8 @@ public sealed class TestPage(PageContext ctx) : IPage
         var grid = Parts.Grid(240,
             Column("Your network", meta.AsOrganization ?? "unknown", $"AS{meta.Asn} · {meta.ClientPlace}"),
             Column("Public address", meta.ClientIp ?? "unknown", "as seen from outside your router", mono: true),
-            Column("Serving datacentre", $"{meta.Colo?.City} ({meta.Colo?.Iata})", $"{meta.Colo?.Region} · over {meta.HttpProtocol}"));
+            !server.IsNearest ? Column("Test server", server.Place, $"run by {server.RunBy} · over HTTP/1.1")
+            : Column("Serving datacentre", $"{meta.Colo?.City} ({meta.Colo?.Iata})", $"{meta.Colo?.Region} · over {meta.HttpProtocol}"));
         grid.Margin = new Thickness(0);
         body.Children.Add(grid);
         return Ui.Panel("Connection", null, null, body, rise: false);
@@ -334,17 +353,18 @@ public sealed class TestPage(PageContext ctx) : IPage
             }, SortMark: _sort == by ? (_ascending ? "↑" : "↓") : null, Focus: _sorted && _sort == by);
 
         var table = new DataTable([
-            Sortable("When", RunColumn.When), Sortable("Size", RunColumn.Size, left: true), Sortable("Download", RunColumn.Download), Sortable("Upload", RunColumn.Upload),
+            Sortable("When", RunColumn.When), Sortable("Server", RunColumn.Server, left: true), Sortable("Size", RunColumn.Size, left: true), Sortable("Download", RunColumn.Download), Sortable("Upload", RunColumn.Upload),
             Sortable("Latency", RunColumn.Latency, ("Latency", "Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.")),
-            Sortable("Loss", RunColumn.Loss), Sortable("Ran for", RunColumn.RanFor),
+            Sortable("Loss", RunColumn.Loss), Sortable("Took", RunColumn.RanFor),
             Sortable("Meter saw", RunColumn.MeterSaw, ("Meter saw", "The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.")),
-            Sortable("Data", RunColumn.DataSpent),
         ]) { RowPadding = 11 };
         _sorted = false;
 
         foreach (var (r, seen) in data.Runs)
         {
-            var size = r.Profile + (r.Connections is { } c ? $" · {(c == 1 ? "single" : "×" + c)}" : "") + (r.Device is { } d ? $" · {(d == "phone" ? "phone" : "other device")}" : "");
+            var size = r.Profile + (r.Connections is { } c ? $" · ×{c}" : "") + (r.Device is { } d ? $" · {(d == "phone" ? "phone" : "other device")}" : "");
+            var sizeCell = DataTable.Cell(size, OnyxTheme.TextDimBrush, numeric: false);
+            Ui.SetTip(sizeCell, $"{Format.Bytes(r.TotalBytes)} spent");
             var latency = r.LoadedLatencyMs is null && r.LoadedUpLatencyMs is null
                 ? $"{r.LatencyMs:0} ms"
                 : $"{r.LatencyMs:0} / {Dash(r.LoadedLatencyMs)} / {Dash(r.LoadedUpLatencyMs)} ms";
@@ -362,14 +382,14 @@ public sealed class TestPage(PageContext ctx) : IPage
             if (r.Device is not null) Ui.SetTip(seenCell, "Run on another device; the meter only sees this PC");
             table.AddRow([
                 Parts.MonoCell(Format.StampIso(r.At.ToUniversalTime())),
-                DataTable.Cell(size, OnyxTheme.TextDimBrush, numeric: false),
+                DataTable.Cell(r.ServerName, OnyxTheme.TextDimBrush, numeric: false),
+                sizeCell,
                 DataTable.Cell(Format.Rate(r.DownBps, data.Units), Directions.DownBrush, 600),
                 DataTable.Cell(Format.Rate(r.UpBps, data.Units), Directions.UpBrush, 600),
                 DataTable.Cell(latency, OnyxTheme.TextDimBrush),
                 lossCell,
                 ran,
                 seenCell,
-                DataTable.Cell(Format.Bytes(r.TotalBytes), OnyxTheme.TextDimBrush),
             ]);
         }
 

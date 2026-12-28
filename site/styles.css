@@ -486,3 +486,10 @@ th[aria-sort] .sort { color: var(--accent-bright); }
 td .warn-icon { width: 13px; height: 13px; margin-right: 5px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2; }
 /* The page's grid shade is the inset card's own colour in light. */
 [data-theme='light'] .tcard { --grid: #dcdfe5; }
+
+/* the server a run uses, across from the run card's title */
+.t-server { float: right; display: flex; align-items: center; gap: 9px; }
+.t-server .stat-label { margin: 0; }
+.t-server select { font: 550 14px Geist, system-ui, sans-serif; color: var(--text-dim); background: var(--bg-panel); border: 1px solid var(--border-strong); border-radius: 8px; padding: 5px 9px; cursor: pointer; }
+.t-server select:hover { border-color: var(--accent); color: var(--text); }
+.t-server select:disabled { opacity: 0.55; cursor: not-allowed; }

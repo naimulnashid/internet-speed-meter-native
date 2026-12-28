@@ -165,6 +165,9 @@ public static class DemoData
     private static List<SpeedTestResult> SpeedTests(Random random, DateTime today, int days)
     {
         var runs = new List<SpeedTestResult>();
+        // Seeded apart, like the uploads. What a far server does to a run: the round trip, and a share of the line.
+        var servers = new Random(20261229);
+        (string Id, double Rtt, double Share)[] far = [("tokyo", 118, 0.86), ("london", 209, 0.71), ("los-angeles", 240, 0.64), ("tokyo", 118, 0.9)];
         for (var i = 0; i < 46; i++)
         {
             var d = random.Next(0, days);
@@ -175,14 +178,19 @@ public static class DemoData
             var line = (d < 40 ? 100 : 50) * Mbps;
             var downBps = line * (single ? 0.45 + random.NextDouble() * 0.2 : 0.86 + random.NextDouble() * 0.1);
             var upBps = UpLine * (0.8 + random.NextDouble() * 0.15);
+            var away = servers.NextDouble() < 0.22 && !single ? far[servers.Next(far.Length)] : ("nearest", 0, 1);
+            var server = TestServer.Of(away.Item1);
+            downBps *= away.Item3;
+            upBps *= away.Item3;
             var downSeconds = Math.Min(20, profile.DownBytes / downBps + 1);
             var upSeconds = Math.Min(20, profile.UpBytes / upBps + 1);
-            var latency = 18 + random.NextDouble() * 8;
+            var latency = 18 + random.NextDouble() * 8 + away.Item2;
             runs.Add(new SpeedTestResult
             {
                 At = at,
                 Profile = profile.Id,
                 Connections = single ? 1 : profile.Streams,
+                Server = server.Host,
                 DownBps = downBps,
                 UpBps = upBps,
                 PeakDownBps = downBps * 1.08,
@@ -201,7 +209,7 @@ public static class DemoData
                 ClientIsp = "Example Broadband",
                 ClientAsn = 64500,
                 ClientPlace = "Springfield, Example Region, XX",
-                ServerPlace = "Example City (EXA)",
+                ServerPlace = server.IsNearest ? "Example City (EXA)" : server.Place,
                 Protocol = "HTTP/1.1",
             });
         }

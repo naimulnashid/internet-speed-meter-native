@@ -183,20 +183,31 @@ const PROFILES = [
   { id: 'heavy', label: 'Heavy', down: 500 * MB, up: 120 * MB, streams: 6, upStreams: 4 },
 ];
 
+/* The servers (TestServer.cs), with what a far one does to a run here: the round trip, and a share of the line. */
+const SERVERS = [
+  { id: 'nearest', label: 'Nearest', name: 'Example City', host: 'speed.cloudflare.com', rtt: 0, share: 1 },
+  { id: 'tokyo', label: 'Tokyo', name: 'Tokyo', host: 'librespeed.a573.net', rtt: 118, share: 0.86 },
+  { id: 'london', label: 'London', name: 'London', host: 'lon.speedtest.clouvider.net', rtt: 209, share: 0.71 },
+  { id: 'frankfurt', label: 'Frankfurt', name: 'Frankfurt', host: 'fra.speedtest.clouvider.net', rtt: 230, share: 0.68 },
+  { id: 'los-angeles', label: 'Los Angeles', name: 'Los Angeles', host: 'la.speedtest.clouvider.net', rtt: 240, share: 0.64 },
+  { id: 'new-york', label: 'New York', name: 'New York', host: 'nyc.speedtest.clouvider.net', rtt: 290, share: 0.58 },
+];
+
 /** One finished run, with the rates a run at this line and setting would get. */
 function makeRun(rnd, at, profile, opts = {}) {
-  const line = downLine(at.getTime());
+  const server = SERVERS.find((s) => s.id === opts.server) ?? SERVERS[0];
+  const line = downLine(at.getTime()) * server.share;
   const single = opts.single;
   const down = line * (single ? 0.52 + rnd() * 0.14 : 0.875 + rnd() * 0.08);
-  const up = UP_LINE * (single ? 0.55 + rnd() * 0.12 : 0.8 + rnd() * 0.15);
+  const up = UP_LINE * server.share * (single ? 0.55 + rnd() * 0.12 : 0.8 + rnd() * 0.15);
   // A leg is cut at 20 s and keeps what moved.
   const downSeconds = Math.min(20, (profile.down * 8) / (down * 8) + 0.4 + rnd() * 0.3);
   const upSeconds = Math.min(20, profile.up / up + 0.4);
-  const idle = 18 + rnd() * 8;
+  const idle = 18 + rnd() * 8 + server.rtt;
   // Whole pings lost of those sent in each phase (ten a second).
   const lost = (sent) => Math.floor(rnd() * rnd() * sent * 0.025);
   const run = {
-    at, profile: opts.profileId ?? profile.id, connections: opts.device ? null : single ? 1 : profile.streams, device: opts.device ?? null,
+    at, server: server.name, profile: opts.profileId ?? profile.id, connections: opts.device ? null : single ? 1 : profile.streams, device: opts.device ?? null,
     downBps: down, upBps: up,
     peakDownBps: down * (1.04 + rnd() * 0.05), peakUpBps: up * (1.03 + rnd() * 0.06),
     downSeconds: opts.short ?? downSeconds, upSeconds,
@@ -228,7 +239,7 @@ const RUNS = (() => {
     // A few that show what the table copes with: the oldest lines predate
     // loaded latency and loss, one used the retired "light" size and ran too
     // short to trust, one was single-connection, one was taken on a phone.
-    const opts = i < 3 ? { old: true } : i === 3 ? { old: true, profileId: 'light', short: 2.4 } : i === 17 ? { single: true } : i === 29 ? { device: 'phone' } : {};
+    const opts = i < 3 ? { old: true } : i === 3 ? { old: true, profileId: 'light', short: 2.4 } : i === 17 ? { single: true } : i === 29 ? { device: 'phone' } : i === 33 || i === 42 ? { server: 'tokyo' } : i === 38 ? { server: 'london' } : {};
     runs.push(makeRun(rnd, at, opts.profileId ? { ...PROFILES[0], down: 10 * MB, up: 5 * MB } : profile, opts));
   }
   return runs.reverse();
@@ -806,14 +817,14 @@ function drawLegs() {
 /* ------------------------------------------------------------------ Test page: the run (TestPage.cs, simulated) */
 
 const test = {
-  profile: PROFILES[0], parallel: true, phase: 'ready', result: null,
+  profile: PROFILES[0], parallel: true, server: SERVERS[0], phase: 'ready', result: null,
   down: [], up: [], live: 0, moved: 0, target: 0, timer: 0, rnd: mulberry32(2026),
 };
 const PHASES = {
   ready: ['Ready', ' '],
   latency: ['Warming up', 'Timing small requests and counting lost pings.'],
-  download: ['Downloading', 'Pulling from speed.cloudflare.com.'],
-  upload: ['Uploading', 'Pushing to speed.cloudflare.com.'],
+  download: ['Downloading', 'Pulling from'],
+  upload: ['Uploading', 'Pushing to'],
   saving: ['Saving', 'Writing the result beside the history.'],
   done: ['Done', 'The result is saved below with the other runs.'],
 };
@@ -866,7 +877,7 @@ function drawNotes() {
   let html = '';
   const bloat = r ? Math.max(r.loadedDown, r.loadedUp) - r.latency : 0;
   if (r && bloat >= 60) {
-    html += `<div class="tnote"><b>Latency rose ${bloat.toFixed(0)} ms while the link was busy.</b> That is bufferbloat: something between here and Cloudflare, usually the router, sometimes the ISP, queues packets instead of dropping them when it runs out of capacity. It is why a call breaks up when someone starts a download, and it is invisible to a latency test on an idle connection.</div>`;
+    html += `<div class="tnote"><b>Latency rose ${bloat.toFixed(0)} ms while the link was busy.</b> That is bufferbloat: something between here and the server, usually the router, sometimes the ISP, queues packets instead of dropping them when it runs out of capacity. It is why a call breaks up when someone starts a download, and it is invisible to a latency test on an idle connection.</div>`;
   }
   document.getElementById('t-notes').innerHTML = html;
 }
@@ -874,7 +885,13 @@ function drawNotes() {
 function drawRunCard() {
   const [title, sub] = PHASES[test.phase];
   document.getElementById('t-title').textContent = title;
-  document.getElementById('t-sub').textContent = sub;
+  document.getElementById('t-sub').textContent = test.phase === 'download' || test.phase === 'upload' ? `${sub} ${test.server.host}.` : sub;
+  const server = document.getElementById('t-server');
+  if (!server.options.length) {
+    server.innerHTML = SERVERS.map((s) => `<option value="${s.id}">${s.label}</option>`).join('');
+    server.addEventListener('change', () => { test.server = SERVERS.find((s) => s.id === server.value); });
+  }
+  server.disabled = busy();
   const sizes = document.getElementById('t-sizes');
   sizes.innerHTML = PROFILES.map((p) => `<button type="button" class="chip-btn" role="radio" aria-checked="${p === test.profile}" data-p="${p.id}" ${busy() ? 'disabled' : ''}>${p.label} · ${bytes(p.down + p.up)}</button>`).join('');
   sizes.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => { test.profile = PROFILES.find((p) => p.id === b.dataset.p); drawRunCard(); }));
@@ -913,7 +930,7 @@ function enter(phase) { test.phase = phase; drawTest(); }
 function startTest() {
   // Stamps are read as UTC fields, so the visitor's local clock is shifted into them.
   const now = new Date();
-  const r = makeRun(test.rnd, new Date(now.getTime() - now.getTimezoneOffset() * 60000), test.profile, { single: !test.parallel });
+  const r = makeRun(test.rnd, new Date(now.getTime() - now.getTimezoneOffset() * 60000), test.profile, { single: !test.parallel, server: test.server.id });
   r.downBytes = Math.min(test.profile.down, r.downBps * r.downSeconds);
   r.upBytes = Math.min(test.profile.up, r.upBps * r.upSeconds);
   test.result = r;
@@ -977,8 +994,8 @@ let runsPage = 1;
 /* Sorted over every run before the pager cuts a page (RunOrder.cs): a missing figure last either way, ties newest first. */
 let runsSort = 'when', runsAsc = false;
 const RUN_KEYS = {
-  when: (r) => r.at.getTime(), size: (r) => r.profile, down: (r) => r.downBps, up: (r) => r.upBps, latency: (r) => r.latency,
-  loss: (r) => r.lossTotal, ran: (r) => r.downSeconds, saw: (r) => r.meterSaw, spent: (r) => r.downBytes + r.upBytes,
+  when: (r) => r.at.getTime(), server: (r) => r.server, size: (r) => r.profile, down: (r) => r.downBps, up: (r) => r.upBps, latency: (r) => r.latency,
+  loss: (r) => r.lossTotal, ran: (r) => r.downSeconds, saw: (r) => r.meterSaw,
 };
 function sortedRuns() {
   const key = RUN_KEYS[runsSort], newest = (a, b) => b.at - a.at;
@@ -1014,15 +1031,15 @@ function drawRuns(fresh = false) {
   // The invented history ends where its newest run is, not today.
   const lastRecorded = RUNS.find((r) => !r.simulated).at;
   const body = slice.map((r, i) => {
-    const size = r.profile + (r.connections ? ` · ${r.connections === 1 ? 'single' : `×${r.connections}`}` : '') + (r.device ? ` · ${r.device === 'phone' ? 'phone' : 'other device'}` : '');
+    const size = r.profile + (r.connections ? ` · ×${r.connections}` : '') + (r.device ? ` · ${r.device === 'phone' ? 'phone' : 'other device'}` : '');
     const lat = r.loadedDown == null && r.loadedUp == null ? `${r.latency.toFixed(0)} ms` : `${r.latency.toFixed(0)} / ${dash(r.loadedDown)} / ${dash(r.loadedUp)} ms`;
     const loss = r.loss ? `<td class="num dim" data-tip="${esc(`idle ${pct(r.loss.idle)} · download ${pct(r.loss.down)} · upload ${pct(r.loss.up)} · ${r.lost.idle + r.lost.down + r.lost.up} of 180 pings lost`)}">${pct(r.lossTotal)}</td>` : '<td class="num dim">-</td>';
     const ran = r.tooShort ? `<td class="num warn" data-tip="Too short to be reliable"><svg class="warn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg>${r.downSeconds.toFixed(1)}s</td>` : `<td class="num dim">${r.downSeconds.toFixed(1)}s</td>`;
     const saw = r.device ? '<td class="num dim" data-tip="Run on another device; the meter only sees this PC">-</td>'
       : r.simulated ? '<td class="num dim" data-tip="Simulated on this page, so there was nothing for a meter to see. In the app: a dash until every minute the run touched is written.">-</td>'
         : `<td class="num dim">${lastRecorded - r.at > 14 * DAY_MS ? '≤ ' : ''}${rate(r.meterSaw)}</td>`;
-    return `<tr${fresh && i === 0 && runsPage === 1 ? ' class="fresh"' : ''}><td class="mono">${stamp(r.at)}</td><td class="dim">${esc(size)}</td>
-      <td class="num down">${rate(r.downBps)}</td><td class="num up">${rate(r.upBps)}</td><td class="num dim">${lat}</td>${loss}${ran}${saw}<td class="num dim">${bytes(r.downBytes + r.upBytes)}</td></tr>`;
+    return `<tr${fresh && i === 0 && runsPage === 1 ? ' class="fresh"' : ''}><td class="mono">${stamp(r.at)}</td><td class="dim">${esc(r.server)}</td><td class="dim" data-tip="${bytes(r.downBytes + r.upBytes)} spent">${esc(size)}</td>
+      <td class="num down">${rate(r.downBps)}</td><td class="num up">${rate(r.upBps)}</td><td class="num dim">${lat}</td>${loss}${ran}${saw}</tr>`;
   }).join('');
   const info = (t) => `<span class="info" data-tip="${esc(t)}">i</span>`;
   const step = (label, to, enabled, tip) => `<button type="button" class="chip-btn" data-go="${to}" ${enabled ? '' : 'disabled'} data-tip="${tip}">${label}</button>`;
@@ -1037,18 +1054,18 @@ function drawRuns(fresh = false) {
       ${step(wNext, runsPage + 1, runsPage < pages, 'Next page')}${step(wLast, pages, runsPage < pages, byTime ? 'Last page: the oldest runs' : 'Last page')}
       <span class="jump">Go to page <input type="number" min="1" max="${pages}" value="${runsPage}" aria-label="Page number, 1 to ${pages}"> of ${pages} <button type="button" class="chip-btn" data-jump>Go</button></span></div>`;
   const el = document.getElementById('v-runs');
-  el.innerHTML = `<div class="table-wrap"><table><thead><tr>${th('when', 'When')}${th('size', 'Size')}${th('down', 'Download', 'num')}${th('up', 'Upload', 'num')}
+  el.innerHTML = `<div class="table-wrap"><table><thead><tr>${th('when', 'When')}${th('server', 'Server')}${th('size', 'Size')}${th('down', 'Download', 'num')}${th('up', 'Upload', 'num')}
       ${th('latency', 'Latency', 'num', '<b>Latency</b>Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.')}
-      ${th('loss', 'Loss', 'num')}${th('ran', 'Ran for', 'num')}
+      ${th('loss', 'Loss', 'num')}${th('ran', 'Took', 'num')}
       ${th('saw', 'Meter saw', 'num', '<b>Meter saw</b>The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.')}
-      ${th('spent', 'Data', 'num')}</tr></thead><tbody>${body}</tbody></table></div>${pager}
+      </tr></thead><tbody>${body}</tbody></table></div>${pager}
     <div class="note">Results are kept in <code>speedtests.jsonl</code> beside the history, one line per run, and survive anything that keeps the history.</div>`;
   const first = (runsPage - 1) * PAGE_SIZE + 1, last = Math.min(runsPage * PAGE_SIZE, RUNS.length);
   document.getElementById('v-runs-count').textContent = `${first}–${last} of ${count(RUNS.length)}`;
   el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { runsPage = +b.dataset.go; drawRuns(); }));
   el.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => {
     const by = b.dataset.sort;
-    runsAsc = by === runsSort ? !runsAsc : by === 'size';
+    runsAsc = by === runsSort ? !runsAsc : by === 'size' || by === 'server';
     runsSort = by;
     runsPage = 1;
     drawRuns();
@@ -1068,7 +1085,7 @@ function drawConn() {
     <div><div class="stat-label">Your network</div><div class="v">Example Broadband</div><div class="f">AS64500 · Springfield, Example Region</div></div>
     <div><div class="stat-label">Public address</div><div class="v mono">203.0.113.24</div><div class="f">as seen from outside your router</div></div>
     <div><div class="stat-label">Serving datacentre</div><div class="v">Example City (EXA)</div><div class="f">Example Region · over HTTP/1.1</div></div>
-    <div class="conn-foot">The datacentre is whichever one Cloudflare routes you to, so a result says as much about the path to it as about your line. A distant one is itself a finding.</div>`;
+    <div class="conn-foot">For the nearest server, the datacentre is whichever one Cloudflare routes you to. A test against another server names that one here instead.</div>`;
 }
 
 function drawDashTop() {

@@ -4,7 +4,7 @@ using SpeedMeter.Core.SpeedTest;
 namespace SpeedMeter.Core.View;
 
 /// <summary>The columns of the runs table, each of which it can be sorted by.</summary>
-public enum RunColumn { When, Size, Download, Upload, Latency, Loss, RanFor, MeterSaw, DataSpent }
+public enum RunColumn { When, Server, Size, Download, Upload, Latency, Loss, RanFor, MeterSaw }
 
 /// <summary>
 /// How the runs table is sorted. The order is taken over EVERY run before the
@@ -14,7 +14,7 @@ public enum RunColumn { When, Size, Download, Upload, Latency, Loss, RanFor, Met
 public static class RunOrder
 {
     /// <summary>A new column starts A to Z for a name, and largest (or newest) first for a figure.</summary>
-    public static bool StartsAscending(RunColumn column) => column == RunColumn.Size;
+    public static bool StartsAscending(RunColumn column) => column is RunColumn.Size or RunColumn.Server;
 
     /// <summary>
     /// The runs in the order asked for. One without the figure comes last
@@ -24,6 +24,7 @@ public static class RunOrder
     {
         IComparable? Key((SpeedTestResult Run, MeterPeak? Saw) row) => column switch
         {
+            RunColumn.Server => row.Run.ServerName,
             RunColumn.Size => row.Run.Profile,
             RunColumn.Download => row.Run.DownBps,
             RunColumn.Upload => row.Run.UpBps,
@@ -31,7 +32,6 @@ public static class RunOrder
             RunColumn.Loss => row.Run.Loss?.Total.Fraction,
             RunColumn.RanFor => row.Run.DownSeconds,
             RunColumn.MeterSaw => row.Saw?.BytesPerSecond,
-            RunColumn.DataSpent => row.Run.TotalBytes,
             _ => row.Run.At,
         };
 

@@ -24,6 +24,7 @@ public sealed class SpeedTestSession
         _state = state;
         Profile = Core.SpeedTest.Profile.All.FirstOrDefault(p => p.Id == state.Ui.TestProfile) ?? Core.SpeedTest.Profile.All[0];
         Parallel = state.Ui.TestParallel;
+        Server = TestServer.Of(state.Ui.TestServer);
         // Development only: screenshots must never show this machine's real address.
         if (Environment.GetEnvironmentVariable("SPEEDMETER_DEBUG_FAKE_META") == "1")
             Meta = new ConnectionMeta
@@ -42,6 +43,12 @@ public sealed class SpeedTestSession
     public Profile Profile { get; private set; }
 
     public bool Parallel { get; private set; }
+
+    /// <summary>The server the next test uses.</summary>
+    public TestServer Server { get; private set; }
+
+    /// <summary>The server of the run on screen: the choice can move on while its result still shows.</summary>
+    public TestServer RunServer { get; private set; } = TestServer.Nearest;
 
     public TestPhase Phase { get; private set; } = TestPhase.Idle;
 
@@ -90,6 +97,15 @@ public sealed class SpeedTestSession
         Changed?.Invoke();
     }
 
+    public void SetServer(TestServer server)
+    {
+        if (Busy) return;
+        Server = server;
+        _state.Ui.TestServer = server.Id;
+        _state.Ui.Save();
+        Changed?.Invoke();
+    }
+
     public void Stop()
     {
         _cancel?.Cancel();
@@ -103,6 +119,7 @@ public sealed class SpeedTestSession
         var cancel = _cancel.Token;
         Error = null;
         Result = null;
+        RunServer = Server;
         DownSeries.Clear();
         UpSeries.Clear();
         LiveBps = 0;
@@ -121,7 +138,7 @@ public sealed class SpeedTestSession
                 Meta = meta;
                 Changed?.Invoke();
             }
-            var result = await Task.Run(() => _runner.RunAsync(profile, Parallel, Meta, OnProgress, cancel), cancel);
+            var result = await Task.Run(() => _runner.RunAsync(profile, Parallel, RunServer, Meta, OnProgress, cancel), cancel);
             Result = result;
             LiveBps = 0;
             Enter(TestPhase.Saving);

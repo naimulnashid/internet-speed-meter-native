@@ -38,8 +38,9 @@ static int Usage()
           export-csv <from> <to> [file] [--raw]
                                         history as CSV; dates are local and inclusive (YYYY-MM-DD,
                                         today, yesterday); --raw is one row a second, recent days only
-          speedtest [--profile standard|thorough|heavy] [--single] [--save]
-                                        a speed test against speed.cloudflare.com; spends real data
+          speedtest [--profile standard|thorough|heavy] [--single] [--server <id>] [--save]
+                                        a speed test; spends real data. Servers: nearest (Cloudflare, the default),
+                                        tokyo, london, frankfurt, los-angeles, new-york
           demo-data <folder>            an invented history for screenshots, with its own settings.ini; a new or empty folder
 
         The history is wherever settings.ini says (SPEEDMETER_SETTINGS_DIR moves it).
@@ -132,6 +133,8 @@ static async Task<int> SpeedTest(string[] rest)
 {
     var id = rest.SkipWhile(a => a != "--profile").Skip(1).FirstOrDefault() ?? "standard";
     var profile = Profile.All.FirstOrDefault(p => p.Id == id) ?? throw new ArgumentException($"No profile '{id}'.");
+    var wanted = rest.SkipWhile(a => a != "--server").Skip(1).FirstOrDefault() ?? TestServer.Nearest.Id;
+    var server = TestServer.All.FirstOrDefault(s => s.Id == wanted) ?? throw new ArgumentException($"No server '{wanted}'.");
     var settings = MeterSettings.Load();
     using var runner = new SpeedTestRunner();
     using var cancel = new CancellationTokenSource();
@@ -141,9 +144,9 @@ static async Task<int> SpeedTest(string[] rest)
         cancel.Cancel();
     };
     var meta = await runner.MetaAsync(cancel.Token);
-    Console.WriteLine($"up to {Format.Bytes(profile.TotalBytes)} to and from speed.cloudflare.com{(meta is null ? "" : $" ({meta.ServerPlace}, via {meta.AsOrganization})")}");
+    Console.WriteLine($"up to {Format.Bytes(profile.TotalBytes)} to and from {server.Host} ({(server.IsNearest ? meta?.ServerPlace ?? server.Place : server.Place)}{(meta is null ? "" : $", via {meta.AsOrganization}")})");
     var lastPhase = TestPhase.Idle;
-    var result = await runner.RunAsync(profile, !rest.Contains("--single"), meta, p =>
+    var result = await runner.RunAsync(profile, !rest.Contains("--single"), server, meta, p =>
     {
         if (p.Phase == lastPhase) return;
         lastPhase = p.Phase;

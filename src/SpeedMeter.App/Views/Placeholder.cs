@@ -41,6 +41,7 @@ public static class Placeholder
             At = DateTime.UtcNow.AddDays(-i),
             Profile = "standard",
             Connections = 6,
+            ServerPlace = "Example City (EXA)",
             DownBps = 94.1 * Mbps,
             UpBps = 18.7 * Mbps,
             PeakDownBps = 99.8 * Mbps,

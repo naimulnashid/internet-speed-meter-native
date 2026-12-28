@@ -28,7 +28,6 @@ public enum LossPhase
 /// </remarks>
 public sealed class LossPinger : IAsyncDisposable
 {
-    public const string Target = "speed.cloudflare.com";
     private const int IntervalMs = 100;
     private const int TimeoutMs = 1000;
 
@@ -41,12 +40,12 @@ public sealed class LossPinger : IAsyncDisposable
 
     private LossPinger(IPAddress address) => _address = address;
 
-    /// <summary>Resolves the target and starts counting as idle. Null when it cannot run at all.</summary>
-    public static async Task<LossPinger?> StartAsync(CancellationToken cancel)
+    /// <summary>Resolves the test's own server and starts counting as idle. Null when it cannot run at all.</summary>
+    public static async Task<LossPinger?> StartAsync(string host, CancellationToken cancel)
     {
         try
         {
-            var all = await Dns.GetHostAddressesAsync(Target, cancel).ConfigureAwait(false);
+            var all = await Dns.GetHostAddressesAsync(host, cancel).ConfigureAwait(false);
             var address = all.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? all.FirstOrDefault();
             if (address is null) return null;
             return Start(address);

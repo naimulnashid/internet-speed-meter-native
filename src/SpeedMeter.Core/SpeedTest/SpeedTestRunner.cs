@@ -71,7 +71,7 @@ public sealed record Colo
 }
 
 /// <summary>
-/// An active speed test against speed.cloudflare.com: the ONE thing in this
+/// An active speed test against a <see cref="TestServer"/>: the ONE thing in this
 /// app that generates traffic of its own.
 /// </summary>
 /// <remarks>
@@ -89,8 +89,6 @@ public sealed record Colo
 /// </remarks>
 public sealed class SpeedTestRunner : IDisposable
 {
-    public const string Host = "https://speed.cloudflare.com";
-
     /// <summary>Neither leg may run longer than this, however slow the link.</summary>
     private static readonly TimeSpan LegTimeout = TimeSpan.FromSeconds(20);
 
@@ -100,13 +98,13 @@ public sealed class SpeedTestRunner : IDisposable
     private readonly HttpClient _transfers;
     private readonly HttpClient _probes;
 
-    private readonly Func<CancellationToken, Task<LossPinger?>> _startPinger;
+    private readonly Func<string, CancellationToken, Task<LossPinger?>> _startPinger;
 
     public SpeedTestRunner() : this(Handler(16), Handler(2), LossPinger.StartAsync)
     {
     }
 
-    internal SpeedTestRunner(HttpMessageHandler transfers, HttpMessageHandler probes, Func<CancellationToken, Task<LossPinger?>> startPinger)
+    internal SpeedTestRunner(HttpMessageHandler transfers, HttpMessageHandler probes, Func<string, CancellationToken, Task<LossPinger?>> startPinger)
     {
         _startPinger = startPinger;
         // Two handlers, two connection pools. A probe that shares a pool with six
@@ -119,9 +117,6 @@ public sealed class SpeedTestRunner : IDisposable
         {
             client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("InternetSpeedMeter", typeof(SpeedTestRunner).Assembly.GetName().Version?.ToString(3) ?? "1.0"));
             client.DefaultRequestHeaders.CacheControl = new CacheControlHeaderValue { NoStore = true, NoCache = true };
-            // Cloudflare refuses a large __down (403) without the page's own
-            // Referer, which a browser on speed.cloudflare.com always sends.
-            client.DefaultRequestHeaders.Referrer = new Uri(Host + "/");
         }
     }
 
@@ -133,12 +128,22 @@ public sealed class SpeedTestRunner : IDisposable
         ConnectTimeout = TimeSpan.FromSeconds(10),
     };
 
-    /// <summary>Who is at each end, fetched before anything is spent. Null when it cannot be reached.</summary>
+    /// <summary>A GET as the server's own page would send it.</summary>
+    private static HttpRequestMessage Get(string url, TestServer server) => new(HttpMethod.Get, url) { Headers = { Referrer = server.Page } };
+
+    /// <summary>
+    /// Who is at this end, and which site Cloudflare answered from; fetched
+    /// before anything is spent. Cloudflare is asked whichever server the test
+    /// uses, as only it says who the provider is. Null when it cannot be reached.
+    /// </summary>
     public async Task<ConnectionMeta?> MetaAsync(CancellationToken cancel)
     {
         try
         {
-            return await _probes.GetFromJsonAsync<ConnectionMeta>($"{Host}/meta", SpeedTestStore.Json, cancel).ConfigureAwait(false);
+            using var request = Get($"https://{TestServer.Nearest.Host}/meta", TestServer.Nearest);
+            using var response = await _probes.SendAsync(request, cancel).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<ConnectionMeta>(SpeedTestStore.Json, cancel).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or NotSupportedException)
         {
@@ -151,7 +156,7 @@ public sealed class SpeedTestRunner : IDisposable
     /// caller marshals. Throws <see cref="OperationCanceledException"/> when
     /// stopped, and <see cref="SpeedTestException"/> when it could not finish.
     /// </summary>
-    public async Task<SpeedTestResult> RunAsync(Profile profile, bool parallel, ConnectionMeta? meta, Action<TestProgress> progress, CancellationToken cancel)
+    public async Task<SpeedTestResult> RunAsync(Profile profile, bool parallel, TestServer server, ConnectionMeta? meta, Action<TestProgress> progress, CancellationToken cancel)
     {
         // Held from the moment it is asked for: the first probes run while it
         // starts, and one that fails, or Stop, must not leave it pinging.
@@ -162,10 +167,10 @@ public sealed class SpeedTestRunner : IDisposable
             // ---- latency, and the idle window for packet loss ---------------
             progress(new TestProgress(TestPhase.Latency, 0, 0, 0, 0, false));
             var pingerStarted = Stopwatch.StartNew();
-            pingerTask = _startPinger(starting.Token);
+            pingerTask = _startPinger(server.Host, starting.Token);
 
             var rtts = new List<double>();
-            for (var i = 0; i < 12; i++) rtts.Add(await ProbeAsync(cancel).ConfigureAwait(false));
+            for (var i = 0; i < 12; i++) rtts.Add(await ProbeAsync(server, cancel).ConfigureAwait(false));
             var settled = rtts.Skip(3).ToList();
             var latencyMs = Median(settled);
             var jitterMs = Jitter(settled);
@@ -180,12 +185,12 @@ public sealed class SpeedTestRunner : IDisposable
             // ---- download, with latency probed under load --------------------
             pinger?.Mark(LossPhase.Down);
             var downStreams = parallel ? profile.Streams : 1;
-            var (down, downRtts) = await LegAsync(TestPhase.Download, profile.DownBytes, downStreams, progress, cancel).ConfigureAwait(false);
+            var (down, downRtts) = await LegAsync(server, TestPhase.Download, profile.DownBytes, downStreams, progress, cancel).ConfigureAwait(false);
 
             // ---- upload, probed again: the probe's request queues behind the
             // upload on the way out, so this sees the upstream buffer ----------
             pinger?.Mark(LossPhase.Up);
-            var (up, upRtts) = await LegAsync(TestPhase.Upload, profile.UpBytes, parallel ? profile.UpStreams : 1, progress, cancel).ConfigureAwait(false);
+            var (up, upRtts) = await LegAsync(server, TestPhase.Upload, profile.UpBytes, parallel ? server.UploadStreams(profile) : 1, progress, cancel).ConfigureAwait(false);
 
             LossResult? loss = null;
             if (pinger is not null)
@@ -202,7 +207,7 @@ public sealed class SpeedTestRunner : IDisposable
                 At = DateTime.UtcNow,
                 Profile = profile.Id,
                 Connections = downStreams,
-                Server = "speed.cloudflare.com",
+                Server = server.Host,
                 DownBps = down.Average,
                 UpBps = up.Average,
                 PeakDownBps = down.Peak,
@@ -223,8 +228,8 @@ public sealed class SpeedTestRunner : IDisposable
                 ClientIsp = meta?.AsOrganization,
                 ClientAsn = meta?.Asn,
                 ClientPlace = meta?.ClientPlace,
-                ServerPlace = meta is null ? null : meta.ServerPlace,
-                Protocol = meta?.HttpProtocol,
+                ServerPlace = server.IsNearest ? meta?.ServerPlace : server.Place,
+                Protocol = server.IsNearest ? meta?.HttpProtocol : "HTTP/1.1",
             };
         }
         catch (HttpRequestException ex)
@@ -247,16 +252,17 @@ public sealed class SpeedTestRunner : IDisposable
     }
 
     /// <summary>One round trip: an empty download, timed end to end.</summary>
-    private async Task<double> ProbeAsync(CancellationToken cancel)
+    private async Task<double> ProbeAsync(TestServer server, CancellationToken cancel)
     {
+        using var request = Get(server.ProbeUrl, server);
         var clock = Stopwatch.StartNew();
-        using var response = await _probes.GetAsync($"{Host}/__down?bytes=0&r={Random.Shared.NextDouble()}", HttpCompletionOption.ResponseContentRead, cancel).ConfigureAwait(false);
+        using var response = await _probes.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancel).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) throw new SpeedTestException($"Server answered {(int)response.StatusCode}.");
         return clock.Elapsed.TotalMilliseconds;
     }
 
     /// <summary>A transfer leg, with latency probed alongside it until it ends.</summary>
-    private async Task<(LegResult Leg, List<double> Rtts)> LegAsync(TestPhase phase, long target, int streams, Action<TestProgress> progress, CancellationToken cancel)
+    private async Task<(LegResult Leg, List<double> Rtts)> LegAsync(TestServer server, TestPhase phase, long target, int streams, Action<TestProgress> progress, CancellationToken cancel)
     {
         using var probing = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         var rtts = new List<double>();
@@ -266,7 +272,7 @@ public sealed class SpeedTestRunner : IDisposable
             {
                 try
                 {
-                    var rtt = await ProbeAsync(probing.Token).ConfigureAwait(false);
+                    var rtt = await ProbeAsync(server, probing.Token).ConfigureAwait(false);
                     lock (rtts) rtts.Add(rtt);
                 }
                 catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or SpeedTestException)
@@ -278,7 +284,7 @@ public sealed class SpeedTestRunner : IDisposable
 
         try
         {
-            var leg = await TransferAsync(phase, target, streams, progress, cancel).ConfigureAwait(false);
+            var leg = await TransferAsync(server, phase, target, streams, progress, cancel).ConfigureAwait(false);
             return (leg, rtts);
         }
         finally
@@ -301,7 +307,7 @@ public sealed class SpeedTestRunner : IDisposable
     /// which for an upload is not just slow but wrong - progress counts bytes
     /// handed to send buffers, which fill far faster than the line drains them.
     /// </remarks>
-    private async Task<LegResult> TransferAsync(TestPhase phase, long target, int streams, Action<TestProgress> progress, CancellationToken cancel)
+    private async Task<LegResult> TransferAsync(TestServer server, TestPhase phase, long target, int streams, Action<TestProgress> progress, CancellationToken cancel)
     {
         var perStream = (long)Math.Ceiling(target / (double)streams);
         long transferred = 0;
@@ -321,12 +327,15 @@ public sealed class SpeedTestRunner : IDisposable
                 var elapsed = clock.Elapsed.TotalMilliseconds;
                 if (elapsed >= 1000 && rampBytes == 0) rampBytes = transferred;
                 marks.Enqueue((elapsed, transferred));
-                while (marks.Count > 1 && elapsed - marks.Peek().T > 1000) marks.Dequeue();
+                // The window starts at the last mark a full second old, not the first
+                // younger one: after a pause that one is recent, and a burst over a
+                // quarter of a second would be called the best second.
+                while (marks.Count > 1 && elapsed - marks.ElementAt(1).T >= 1000) marks.Dequeue();
                 var (t0, b0) = marks.Peek();
                 var span = elapsed - t0;
                 if (span <= 250) return;
                 var rate = (transferred - b0) * 1000.0 / span;
-                if (t0 >= 1000 && rate > peak) peak = rate;
+                if (t0 >= 1000 && span >= 1000 && rate > peak) peak = rate;
                 // The dial takes ten updates a second; the chart a point every quarter second.
                 if (elapsed - lastReport < 100) return;
                 lastReport = elapsed;
@@ -342,8 +351,8 @@ public sealed class SpeedTestRunner : IDisposable
         try
         {
             await Task.WhenAll(Enumerable.Range(0, streams).Select(_ => phase == TestPhase.Download
-                ? DownloadAsync(perStream, Note, leg.Token)
-                : UploadAsync(perStream, Note, leg.Token))).ConfigureAwait(false);
+                ? DownloadAsync(server, perStream, Note, leg.Token)
+                : UploadAsync(server, perStream, Note, leg.Token))).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or IOException && leg.IsCancellationRequested && !cancel.IsCancellationRequested)
         {
@@ -359,21 +368,34 @@ public sealed class SpeedTestRunner : IDisposable
         return new LegResult(average, peak > 0 ? peak : total / seconds, total, seconds);
     }
 
-    private async Task DownloadAsync(long bytes, Action<long> note, CancellationToken cancel)
+    private async Task DownloadAsync(TestServer server, long bytes, Action<long> note, CancellationToken cancel)
     {
-        using var response = await _transfers.GetAsync($"{Host}/__down?bytes={bytes}&r={Random.Shared.NextDouble()}", HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
+        using var request = Get(server.DownloadUrl(bytes), server);
+        using var response = await _transfers.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) throw new SpeedTestException($"Server answered {(int)response.StatusCode}.");
         await using var stream = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
         var buffer = new byte[64 * 1024];
-        int n;
-        while ((n = await stream.ReadAsync(buffer, cancel).ConfigureAwait(false)) > 0) note(n);
+        // Stopped at what was asked for: a server that sends whole megabytes must not spend more than the page said.
+        while (bytes > 0)
+        {
+            var n = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, bytes)), cancel).ConfigureAwait(false);
+            if (n == 0) return;
+            bytes -= n;
+            note(n);
+        }
     }
 
-    private async Task UploadAsync(long bytes, Action<long> note, CancellationToken cancel)
+    private async Task UploadAsync(TestServer server, long bytes, Action<long> note, CancellationToken cancel)
     {
-        using var content = new NoiseContent(bytes, note);
-        using var response = await _transfers.PostAsync($"{Host}/__up?r={Random.Shared.NextDouble()}", content, cancel).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode) throw new SpeedTestException($"Server answered {(int)response.StatusCode}.");
+        // Equal pieces, so none is a crumb that costs a round trip of its own.
+        for (var left = (bytes - 1) / server.UploadPiece + 1; left > 0; left--)
+        {
+            var piece = (bytes + left - 1) / left;
+            using var request = new HttpRequestMessage(HttpMethod.Post, server.UploadUrl) { Content = new NoiseContent(piece, note), Headers = { Referrer = server.Page } };
+            using var response = await _transfers.SendAsync(request, cancel).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) throw new SpeedTestException($"Server answered {(int)response.StatusCode}.");
+            bytes -= piece;
+        }
     }
 
     /// <summary>

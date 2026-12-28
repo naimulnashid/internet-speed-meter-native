@@ -15,9 +15,13 @@ branches.
 A local app with no network service and no elevated part, so the interesting
 boundaries are these:
 
-- **The speed test**, the only traffic the app sends: HTTPS to
-  speed.cloudflare.com and ICMP echoes to it, only when a test is started.
-  Anything that makes the app send traffic without one, or anywhere else, is
+- **The speed test**, the only traffic the app sends: HTTPS to the
+  chosen server and ICMP echoes to it, only when a test is started. That is
+  speed.cloudflare.com unless another is picked from the fixed list in
+  [`TestServer.cs`](src/SpeedMeter.Core/SpeedTest/TestServer.cs) (LibreSpeed
+  servers run by A573 and Clouvider). The first test of a window also asks
+  speed.cloudflare.com who the provider is, whichever server it uses.
+  Anything that makes the app send traffic without a test, or anywhere else, is
   in scope.
 - **The link between the app's two processes**: a named pipe the meter reads
   commands from (reload settings, show a notification, exit) and a shared
