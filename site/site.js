@@ -666,11 +666,11 @@ function drawPeakLines() {
 
 /* ------------------------------------------------------------------ Test page: the gauge (Gauge.cs) */
 
-// Round in the unit shown: 100 Kbps to 1 Gbps, or 10 KB/s to 100 MB/s.
-const gTicks = () => (units === 'bits' ? [1e5, 1e6, 1e7, 1e8, 1e9].map((b) => b / 8) : [10 * 1024, 100 * 1024, MB, 10 * MB, 100 * MB]);
+// Round in the unit shown: 1 Mbps to 1 Gbps, or 100 KB/s to 100 MB/s.
+const gTicks = () => (units === 'bits' ? [1e6, 1e7, 1e8, 1e9].map((b) => b / 8) : [100 * 1024, MB, 10 * MB, 100 * MB]);
 const G_START = 135, G_SWEEP = 270, GX = 120, GY = 120, GR = 92;
-const gFrac = (bps) => (!(bps > 0) ? 0 : Math.min(1, Math.max(0, Math.log(bps / gTicks()[0]) / Math.log(gTicks()[4] / gTicks()[0]))));
-const gFromFrac = (f) => (f <= 0 ? 0 : gTicks()[0] * (gTicks()[4] / gTicks()[0]) ** f);
+const gFrac = (bps) => (!(bps > 0) ? 0 : Math.min(1, Math.max(0, Math.log(bps / gTicks()[0]) / Math.log(gTicks().at(-1) / gTicks()[0]))));
+const gFromFrac = (f) => (f <= 0 ? 0 : gTicks()[0] * (gTicks().at(-1) / gTicks()[0]) ** f);
 const gPoint = (deg, r) => [GX + r * Math.cos((deg * Math.PI) / 180), GY + r * Math.sin((deg * Math.PI) / 180)];
 function gArc(f) {
   const [x0, y0] = gPoint(G_START, GR), [x1, y1] = gPoint(G_START + G_SWEEP * f, GR);
@@ -683,7 +683,7 @@ function makeGauge(el) {
     let s = `<svg viewBox="-20 0 304 222" role="img" aria-label="Live rate dial, logarithmic"><g transform="translate(12 10)">`
       + `<path d="${gArc(1)}" fill="none" stroke="var(--border-strong)" stroke-width="14" stroke-linecap="round"/>`
       + `<path d="${gArc(1)}" fill="none" stroke="var(--text-faint)" stroke-width="1" opacity="0.35"/>`;
-    for (const dec of gTicks().slice(0, 4)) for (const m of [dec * 2, dec * 5]) {
+    for (const dec of gTicks().slice(0, -1)) for (const m of [dec * 2, dec * 5]) {
       const a = G_START + G_SWEEP * gFrac(m);
       const [ix, iy] = gPoint(a, GR - 6), [ox, oy] = gPoint(a, GR + 6);
       s += `<line x1="${ix}" y1="${iy}" x2="${ox}" y2="${oy}" stroke="var(--text-faint)" opacity="0.55"/>`;

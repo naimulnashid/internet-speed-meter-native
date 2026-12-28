@@ -15,9 +15,9 @@ namespace SpeedMeter.App.Charting;
 /// </summary>
 /// <remarks>
 /// <para>The scale is LOGARITHMIC, the whole design decision. A domestic
-/// connection can be anything from a few hundred Kbps to a gigabit, and on a
+/// connection can be anything from a few Mbps to a gigabit, and on a
 /// linear dial sized for the fast case every ordinary speed sits pinned at the
-/// stop. Four decades of arc give 10 and 100 Mbps visibly different needle
+/// stop. Three decades of arc give 10 and 100 Mbps visibly different needle
 /// positions. The labelled decade ticks, and the minor ticks at 2x and 5x, are
 /// what make a log dial legible rather than misleading: not decoration.</para>
 /// <para>Present from the start, sitting at zero: an instrument waiting, which
@@ -26,12 +26,13 @@ namespace SpeedMeter.App.Charting;
 public sealed class Gauge : Grid
 {
     /// <summary>
-    /// The labelled marks, in bytes a second: round in the unit SHOWN, so 100
-    /// Kbps to 1 Gbps, or 10 KB/s to 100 MB/s. One set for both read 80 Kbps,
-    /// 800 Kbps, 8 Mbps in bits.
+    /// The labelled marks, in bytes a second: round in the unit SHOWN, so 1
+    /// Mbps to 1 Gbps, or 100 KB/s to 100 MB/s. One set for both read 800
+    /// Kbps, 8 Mbps in bits. Nothing below: it took a quarter of the arc for
+    /// speeds no run has had, and the figure in the middle still names one.
     /// </summary>
-    private static readonly double[] BitTicks = [1e5 / 8, 1e6 / 8, 1e7 / 8, 1e8 / 8, 1e9 / 8];
-    private static readonly double[] ByteTicks = [10 * 1024.0, 100 * 1024.0, 1024 * 1024.0, 10 * 1024 * 1024.0, 100 * 1024 * 1024.0];
+    private static readonly double[] BitTicks = [1e6 / 8, 1e7 / 8, 1e8 / 8, 1e9 / 8];
+    private static readonly double[] ByteTicks = [100 * 1024.0, 1024 * 1024.0, 10 * 1024 * 1024.0, 100 * 1024 * 1024.0];
 
     /// <summary>Opens at the bottom: starts bottom-left, sweeps over the top, ends bottom-right.</summary>
     private const double StartAngle = 135, Sweep = 270;
