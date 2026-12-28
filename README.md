@@ -11,7 +11,7 @@ test of what it can do. One native app, no browser, no server.
 
 > **Status:** in active development, built for my own setup. Updates can change the history log format, so copy the history folder before updating; `speedmeter stats` shows where it is.
 
-![The Speed page: today's and all-time fastest seconds, the best sustained averages, and the daily peak](docs/screenshots/speed.webp)
+![The Speed page: today's and all-time peaks, the best sustained averages, and the daily peak](docs/screenshots/speed.webp)
 
 ## What it does
 
@@ -28,19 +28,20 @@ the last minute as a graph, and this session's totals.
 
 **The dashboard.** Double-click, or pick *Open Internet Speed Meter*, for the window:
 
-- **Speed**: the fastest second today and ever, each way; the best sustained
+- **Speed**: the peak second today and of all time, each way; the best sustained
   10 s, 1 min and 5 min download averages; the fastest second of every day
   over a week or a month as bars, and of every day on record as lines.
   These are observed speeds - what actually crossed the adapter - not a line rate.
 - **Test**: an active speed test against speed.cloudflare.com, parallel or
   single-connection, with latency measured idle and under load (so
-  bufferbloat shows), jitter, and packet loss from ICMP. Every run is kept,
-  beside the fastest second the meter itself saw at the adapter while it ran:
+  bufferbloat shows), jitter, and packet loss from ICMP. Every run is kept
+  and sorts by any column, beside the fastest second the meter itself saw at the adapter while it ran:
   two independent measurements that should agree.
 
 ![The Test page: test size, the dial, the result cards and every previous run](docs/screenshots/test.webp)
 
 Dark or light in one click, or follow Windows; page zoom with Ctrl+Plus/Minus and Ctrl+wheel;
+F5 or Ctrl+R to refresh;
 loading skeletons that are the page's own layout; a pager that jumps to any
 page of the run history.
 

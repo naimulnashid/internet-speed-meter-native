@@ -11,12 +11,14 @@ namespace SpeedMeter.Core.Demo;
 /// <remarks>
 /// A household line that was upgraded from 50 to 100 Mbps forty days ago, so
 /// the daily peak chart shows the kind of step the page exists to reveal; a
-/// machine that is on from morning to past midnight; and a few dozen speed
-/// tests. Seeded, so two runs produce the same files.
+/// machine that is on from morning to past midnight; a backup or a call that
+/// fills part of the 20 Mbps upload most days; and a few dozen speed tests. Seeded, so two runs produce the same files.
 /// </remarks>
 public static class DemoData
 {
     private const double Mbps = 1_000_000 / 8.0;
+
+    private const double UpLine = 20 * Mbps;
 
     private const string Marker = ".speed-meter-demo";
 
@@ -47,6 +49,8 @@ public static class DemoData
             "# index\tid\tname — referenced by adapterIx in the .bin records\n1\t{00000000-0000-4000-8000-000000000001}\tWi-Fi\n2\t{00000000-0000-4000-8000-000000000002}\tEthernet\n");
 
         var random = new Random(20261002);
+        // The uploads have a seed of their own, so they can change without moving a download.
+        var uploads = new Random(20261228);
         var today = DateTime.Now.Date;
         var nowUtc = DateTime.UtcNow;
         var minuteFiles = new Dictionary<string, FileStream>();
@@ -56,11 +60,11 @@ public static class DemoData
         // The tests come first, so the minutes they ran in can carry their burst:
         // the Test page puts each run beside what the meter saw, and the two agree.
         var runs = SpeedTests(new Random(20261003), today, days);
-        var testMinutes = new Dictionary<long, double>();
+        var testMinutes = new Dictionary<long, (double Down, double Up)>();
         foreach (var run in runs)
         {
             var (first, last) = History.HistoryStats.MinutesOf(run.At, run.DownSeconds + run.UpSeconds);
-            for (var m = first; m <= last; m++) testMinutes[m] = run.PeakDownBps;
+            for (var m = first; m <= last; m++) testMinutes[m] = (run.PeakDownBps, run.PeakUpBps ?? 0);
         }
         try
         {
@@ -76,6 +80,15 @@ public static class DemoData
                 var bursts = Enumerable.Range(0, 2 + random.Next(0, 2))
                     .Select(_ => (At: start.AddMinutes(random.Next(0, (int)(end - start).TotalMinutes)), Minutes: 2 + random.Next(0, 12), Share: 0.55 + random.NextDouble() * 0.42))
                     .ToList();
+                var sends = Enumerable.Range(0, 1 + uploads.Next(0, 3))
+                    .Select(_ => (At: start.AddMinutes(uploads.Next(0, (int)(end - start).TotalMinutes)), Minutes: 3 + uploads.Next(0, 20), Share: 0.3 + uploads.NextDouble() * 0.62))
+                    .ToList();
+                // Today is cut off at the present: early in the day it would have nothing to show yet.
+                if (d == 0)
+                {
+                    bursts.Add((start.AddMinutes(20), 6, 0.94));
+                    sends.Add((start.AddMinutes(32), 5, 0.88));
+                }
 
                 for (var t = start; t < end; t = t.AddMinutes(1))
                 {
@@ -83,6 +96,7 @@ public static class DemoData
                     if (utc >= nowUtc.AddMinutes(-1)) break;
                     var minute = (long)(utc - DateTime.UnixEpoch).TotalMinutes;
                     var burst = bursts.FirstOrDefault(b => t >= b.At && t < b.At.AddMinutes(b.Minutes));
+                    var send = sends.FirstOrDefault(b => t >= b.At && t < b.At.AddMinutes(b.Minutes));
                     var test = testMinutes.GetValueOrDefault(minute);
                     var writeRaw = day >= rawStart;
                     ulong down = 0, up = 0;
@@ -91,10 +105,12 @@ public static class DemoData
                     for (var s = 0; s < 60; s++)
                     {
                         var idle = 2_000 + random.NextDouble() * 30_000;
-                        var downRate = test > 0 ? test * (0.9 + random.NextDouble() * 0.1)
+                        var downRate = test.Down > 0 ? test.Down * (0.9 + random.NextDouble() * 0.1)
                             : burst.Minutes > 0 ? line * burst.Share * (0.85 + random.NextDouble() * 0.15)
                             : idle * (random.NextDouble() < 0.03 ? 40 : 1);
                         var upRate = burst.Minutes > 0 ? downRate * 0.03 : idle * 0.3 * (random.NextDouble() < 0.01 ? 60 : 1);
+                        if (test.Up > 0) upRate = test.Up * (0.9 + uploads.NextDouble() * 0.1);
+                        else if (send.Minutes > 0) upRate = Math.Max(upRate, UpLine * send.Share * (0.85 + uploads.NextDouble() * 0.15));
                         var dn = (uint)downRate;
                         var un = (uint)upRate;
                         down += dn;
@@ -158,7 +174,7 @@ public static class DemoData
             var single = random.NextDouble() < 0.15;
             var line = (d < 40 ? 100 : 50) * Mbps;
             var downBps = line * (single ? 0.45 + random.NextDouble() * 0.2 : 0.86 + random.NextDouble() * 0.1);
-            var upBps = 20 * Mbps * (0.8 + random.NextDouble() * 0.15);
+            var upBps = UpLine * (0.8 + random.NextDouble() * 0.15);
             var downSeconds = Math.Min(20, profile.DownBytes / downBps + 1);
             var upSeconds = Math.Min(20, profile.UpBytes / upBps + 1);
             var latency = 18 + random.NextDouble() * 8;

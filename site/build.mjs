@@ -6,7 +6,7 @@
 // the whole repository, so reaching outside the root directory works there as
 // it does locally.
 
-import { cpSync, mkdirSync, rmSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,8 +27,15 @@ for (const need of [SHOTS, ICON, CARD]) {
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-for (const f of ['index.html', 'styles.css', 'site.js']) cpSync(join(SITE, f), join(OUT, f));
+for (const f of ['styles.css', 'site.js']) cpSync(join(SITE, f), join(OUT, f));
 cpSync(ICON, join(OUT, 'favicon.svg'));
 cpSync(CARD, join(OUT, 'social-preview.png'));
 cpSync(SHOTS, join(OUT, 'screenshots'), { recursive: true });
+// The footer names the latest version, from the one place the app's is set.
+const version = readFileSync(join(ROOT, 'Directory.Build.props'), 'utf8').match(/<Version>([\d.]+)<\/Version>/)?.[1];
+if (!version) {
+  console.error('No <Version> in Directory.Build.props for the footer.');
+  process.exit(1);
+}
+writeFileSync(join(OUT, 'index.html'), readFileSync(join(SITE, 'index.html'), 'utf8').replace('{{VERSION}}', version));
 console.log(`site built into ${OUT}`);

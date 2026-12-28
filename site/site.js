@@ -548,14 +548,23 @@ function drawFigs(skeleton = false) {
   const down = 'var(--down)', up = 'var(--up)';
   const when = (p) => (p.at ? stamp(p.at) : 'never observed');
   el.innerHTML = [
-    figHtml("Today's fastest second down", r.todayDown.bps, [when(r.todayDown)], down, '2.3rem'),
-    figHtml("Today's fastest second up", r.todayUp.bps, [when(r.todayUp)], up, '2.3rem'),
-    figHtml('Fastest second down', r.bestDown.bps, [when(r.bestDown)], down, '2.3rem'),
-    figHtml('Fastest second up', r.bestUp.bps, [when(r.bestUp)], up, '2.3rem'),
+    figHtml("Today's peak down", r.todayDown.bps, [when(r.todayDown)], down, '2.3rem'),
+    figHtml("Today's peak up", r.todayUp.bps, [when(r.todayUp)], up, '2.3rem'),
+    figHtml('All-time peak down', r.bestDown.bps, [when(r.bestDown)], down, '2.3rem'),
+    figHtml('All-time peak up', r.bestUp.bps, [when(r.bestUp)], up, '2.3rem'),
     ...r.sustained.map((s) => figHtml(`Best sustained ${s.label}`, s.bps, [stamp(s.at)], down, '2rem')),
     `<div class="fig"><div class="stat-label">On record</div><div class="v"><b style="font-size:2rem">${count(r.days)}</b><small>days</small></div>
       <div class="w">since ${dayLong(r.first)}</div><div class="w faint">recorded at the adapter once a second</div></div>`,
   ].join('');
+  // Each peak goes to the chart it is the top of.
+  el.querySelectorAll('.fig').forEach((f, i) => {
+    if (i > 3) return;
+    const go = () => document.getElementById(i < 2 ? 'v-peak' : 'v-peak-lines').closest('.viz').scrollIntoView();
+    f.setAttribute('role', 'button');
+    f.tabIndex = 0;
+    f.addEventListener('click', go);
+    f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
   el.querySelectorAll('.fig').forEach((f, i) => { f.style.animationDelay = `${(i % 4) * 60 + Math.floor(i / 4) * 60}ms`; });
 }
 
@@ -630,6 +639,7 @@ function drawPeakLines() {
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The fastest second of every day on record, down and up">
     ${yAxis(ticks, L, W - R, y)}<g>${line('down', 'var(--down)')}${line('up', 'var(--up)')}</g>${labels}
     <line id="peak-lines-cursor" y1="${T}" y2="${pb}" stroke="var(--text-faint)" stroke-dasharray="4 4" visibility="hidden"/></svg>`;
+  document.getElementById('v-peak-best').innerHTML = `Fastest day ${dayShort(RECORDS.bestDown.at)}<b>↓ ${rate(RECORDS.bestDown.bps)}</b>`;
   const svg = el.querySelector('svg'), cursor = el.querySelector('#peak-lines-cursor');
   svg.addEventListener('pointermove', (e) => {
     const i = Math.min(pts.length - 1, Math.max(0, Math.round(((svgX(svg, e) - L) / (W - L - R)) * (pts.length - 1))));
@@ -637,6 +647,7 @@ function drawPeakLines() {
     const { day, stats: s } = pts[i];
     showTip(`<b>${dayLong(day)}</b>` + (s
       ? tipRow('var(--down)', 'Peak down', rate(s.down.bps)) + tipRow('var(--up)', 'Peak up', rate(s.up.bps))
+        + `<small style="margin-top:6px">Moved ${bytes(s.downBytes)} down · ${bytes(s.upBytes)} up</small><small>Recorded ${duration(s.seconds)}</small>`
       : 'Not recorded'), e.clientX, e.clientY);
   });
   svg.addEventListener('pointerleave', () => { cursor.setAttribute('visibility', 'hidden'); hideTip(); });
@@ -644,9 +655,11 @@ function drawPeakLines() {
 
 /* ------------------------------------------------------------------ Test page: the gauge (Gauge.cs) */
 
-const G_MIN = 1e4, G_MAX = 1e8, G_START = 135, G_SWEEP = 270, GX = 120, GY = 120, GR = 92;
-const gFrac = (bps) => (!(bps > 0) ? 0 : Math.min(1, Math.max(0, (Math.log10(bps) - 4) / (Math.log10(G_MAX) - Math.log10(G_MIN)))));
-const gFromFrac = (f) => (f <= 0 ? 0 : 10 ** (4 + f * 4));
+// Round in the unit shown: 100 Kbps to 1 Gbps, or 10 KB/s to 100 MB/s.
+const gTicks = () => (units === 'bits' ? [1e5, 1e6, 1e7, 1e8, 1e9].map((b) => b / 8) : [10 * 1024, 100 * 1024, MB, 10 * MB, 100 * MB]);
+const G_START = 135, G_SWEEP = 270, GX = 120, GY = 120, GR = 92;
+const gFrac = (bps) => (!(bps > 0) ? 0 : Math.min(1, Math.max(0, Math.log(bps / gTicks()[0]) / Math.log(gTicks()[4] / gTicks()[0]))));
+const gFromFrac = (f) => (f <= 0 ? 0 : gTicks()[0] * (gTicks()[4] / gTicks()[0]) ** f);
 const gPoint = (deg, r) => [GX + r * Math.cos((deg * Math.PI) / 180), GY + r * Math.sin((deg * Math.PI) / 180)];
 function gArc(f) {
   const [x0, y0] = gPoint(G_START, GR), [x1, y1] = gPoint(G_START + G_SWEEP * f, GR);
@@ -656,19 +669,21 @@ function gArc(f) {
 function makeGauge(el) {
   let target = 0, shown = 0, up = false, raf = 0, last = 0;
   function build() {
-    let s = `<svg viewBox="0 0 264 222" role="img" aria-label="Live rate dial, logarithmic"><g transform="translate(12 10)">`
+    let s = `<svg viewBox="-20 0 304 222" role="img" aria-label="Live rate dial, logarithmic"><g transform="translate(12 10)">`
       + `<path d="${gArc(1)}" fill="none" stroke="var(--border-strong)" stroke-width="14" stroke-linecap="round"/>`
       + `<path d="${gArc(1)}" fill="none" stroke="var(--text-faint)" stroke-width="1" opacity="0.35"/>`;
-    for (const dec of [1e4, 1e5, 1e6, 1e7]) for (const m of [dec * 2, dec * 5]) {
+    for (const dec of gTicks().slice(0, 4)) for (const m of [dec * 2, dec * 5]) {
       const a = G_START + G_SWEEP * gFrac(m);
       const [ix, iy] = gPoint(a, GR - 6), [ox, oy] = gPoint(a, GR + 6);
       s += `<line x1="${ix}" y1="${iy}" x2="${ox}" y2="${oy}" stroke="var(--text-faint)" opacity="0.55"/>`;
     }
     s += '<path class="g-val" fill="none" stroke-width="14" stroke-linecap="round"/>';
-    for (const t of [1e4, 1e5, 1e6, 1e7, 1e8]) {
+    for (const t of gTicks()) {
       const a = G_START + G_SWEEP * gFrac(t);
-      const [ix, iy] = gPoint(a, GR - 12), [ox, oy] = gPoint(a, GR + 12), [lx, ly] = gPoint(a, GR + 26);
-      s += `<line x1="${ix}" y1="${iy}" x2="${ox}" y2="${oy}" stroke="var(--text-faint)" stroke-width="1.5"/><text x="${lx}" y="${ly + 3}" text-anchor="middle">${esc(rateTick(t))}</text>`;
+      // Beside the dial a label grows away from it, or a wide one runs into its own tick.
+      const side = Math.cos((a * Math.PI) / 180), beside = Math.abs(side) > 0.9;
+      const [ix, iy] = gPoint(a, GR - 12), [ox, oy] = gPoint(a, GR + 12), [lx, ly] = gPoint(a, beside ? GR + 16 : GR + 26);
+      s += `<line x1="${ix}" y1="${iy}" x2="${ox}" y2="${oy}" stroke="var(--text-faint)" stroke-width="1.5"/><text x="${lx}" y="${ly + 3}" text-anchor="${beside ? (side > 0 ? 'start' : 'end') : 'middle'}">${esc(rateTick(t))}</text>`;
     }
     s += `<line class="g-needle" x1="${GX}" y1="${GY}" stroke-width="3" stroke-linecap="round"/><circle class="g-hub" cx="${GX}" cy="${GY}" r="7" fill="var(--bg-inset)" stroke-width="2.5"/>`
       + `<text class="g-num" x="${GX}" y="${GY + 51}" text-anchor="middle">0</text><text class="g-unit" x="${GX}" y="${GY + 66}" text-anchor="middle"></text></g></svg>`;
@@ -718,7 +733,11 @@ function legSvg(points, isUp, average, span) {
   const W = 640, H = 180, L = 70, R = 4, T = 8, B = 24;
   const pb = H - B;
   const color = isUp ? 'var(--up)' : 'var(--down)';
-  if (points.length < 2) return { html: `<svg viewBox="0 0 ${W} ${H}"></svg>` };
+  if (points.length < 2) {
+    // Waiting, like the dial: the plot it will fill, with only the zero named.
+    const grid = [0, 1, 2].map((i) => `<line x1="${L}" x2="${W - R}" y1="${T + (i * (pb - T)) / 2}" y2="${T + (i * (pb - T)) / 2}" stroke="var(--grid)"/>`).join('');
+    return { html: `<svg viewBox="0 0 ${W} ${H}">${grid}<text x="${L - 10}" y="${pb + 4}" text-anchor="end">0</text></svg>` };
+  }
   const max = Math.max(...points.map((p) => p[1]), average ?? 0);
   const ticks = niceTicks(max, 3);
   const top = ticks[3];
@@ -945,6 +964,7 @@ function finishTest() {
   r.meterSaw = null;
   RUNS.unshift(r);
   runsPage = 1;
+  runsSort = 'when'; runsAsc = false;
   enter('done');
   drawRuns(true);
 }
@@ -953,6 +973,21 @@ function finishTest() {
 
 const PAGE_SIZE = 25;
 let runsPage = 1;
+
+/* Sorted over every run before the pager cuts a page (RunOrder.cs): a missing figure last either way, ties newest first. */
+let runsSort = 'when', runsAsc = false;
+const RUN_KEYS = {
+  when: (r) => r.at.getTime(), size: (r) => r.profile, down: (r) => r.downBps, up: (r) => r.upBps, latency: (r) => r.latency,
+  loss: (r) => r.lossTotal, ran: (r) => r.downSeconds, saw: (r) => r.meterSaw, spent: (r) => r.downBytes + r.upBytes,
+};
+function sortedRuns() {
+  const key = RUN_KEYS[runsSort], newest = (a, b) => b.at - a.at;
+  const has = RUNS.filter((r) => key(r) != null).sort((a, b) => {
+    const x = key(a), y = key(b);
+    return x === y ? newest(a, b) : (x < y ? -1 : 1) * (runsAsc ? 1 : -1);
+  });
+  return [...has, ...RUNS.filter((r) => key(r) == null).sort(newest)];
+}
 
 function pageItems(page, n, around = 2) {
   if (n <= 1) return [1];
@@ -973,38 +1008,52 @@ function pageItems(page, n, around = 2) {
 function drawRuns(fresh = false) {
   const pages = Math.max(1, Math.ceil(RUNS.length / PAGE_SIZE));
   runsPage = Math.min(Math.max(runsPage, 1), pages);
-  const slice = RUNS.slice((runsPage - 1) * PAGE_SIZE, runsPage * PAGE_SIZE);
-  const dash = (v) => (v == null ? '–' : v.toFixed(0));
+  const slice = sortedRuns().slice((runsPage - 1) * PAGE_SIZE, runsPage * PAGE_SIZE);
+  const dash = (v) => (v == null ? '-' : v.toFixed(0));
   const pct = (f) => `${f.toFixed(1)}%`;
   // The invented history ends where its newest run is, not today.
   const lastRecorded = RUNS.find((r) => !r.simulated).at;
   const body = slice.map((r, i) => {
     const size = r.profile + (r.connections ? ` · ${r.connections === 1 ? 'single' : `×${r.connections}`}` : '') + (r.device ? ` · ${r.device === 'phone' ? 'phone' : 'other device'}` : '');
     const lat = r.loadedDown == null && r.loadedUp == null ? `${r.latency.toFixed(0)} ms` : `${r.latency.toFixed(0)} / ${dash(r.loadedDown)} / ${dash(r.loadedUp)} ms`;
-    const loss = r.loss ? `<td class="num dim" data-tip="${esc(`idle ${pct(r.loss.idle)} · download ${pct(r.loss.down)} · upload ${pct(r.loss.up)} · ${r.lost.idle + r.lost.down + r.lost.up} of 180 pings lost`)}">${pct(r.lossTotal)}</td>` : '<td class="num dim">—</td>';
-    const ran = r.tooShort ? `<td class="num warn" data-tip="Too short to be reliable">${r.downSeconds.toFixed(1)}s ⚠</td>` : `<td class="num dim">${r.downSeconds.toFixed(1)}s</td>`;
-    const saw = r.device ? '<td class="num dim" data-tip="Run on another device; the meter only sees this PC">—</td>'
-      : r.simulated ? '<td class="num dim" data-tip="Simulated on this page, so there was nothing for a meter to see. In the app: a dash until every minute the run touched is written.">—</td>'
+    const loss = r.loss ? `<td class="num dim" data-tip="${esc(`idle ${pct(r.loss.idle)} · download ${pct(r.loss.down)} · upload ${pct(r.loss.up)} · ${r.lost.idle + r.lost.down + r.lost.up} of 180 pings lost`)}">${pct(r.lossTotal)}</td>` : '<td class="num dim">-</td>';
+    const ran = r.tooShort ? `<td class="num warn" data-tip="Too short to be reliable"><svg class="warn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg>${r.downSeconds.toFixed(1)}s</td>` : `<td class="num dim">${r.downSeconds.toFixed(1)}s</td>`;
+    const saw = r.device ? '<td class="num dim" data-tip="Run on another device; the meter only sees this PC">-</td>'
+      : r.simulated ? '<td class="num dim" data-tip="Simulated on this page, so there was nothing for a meter to see. In the app: a dash until every minute the run touched is written.">-</td>'
         : `<td class="num dim">${lastRecorded - r.at > 14 * DAY_MS ? '≤ ' : ''}${rate(r.meterSaw)}</td>`;
     return `<tr${fresh && i === 0 && runsPage === 1 ? ' class="fresh"' : ''}><td class="mono">${stamp(r.at)}</td><td class="dim">${esc(size)}</td>
       <td class="num down">${rate(r.downBps)}</td><td class="num up">${rate(r.upBps)}</td><td class="num dim">${lat}</td>${loss}${ran}${saw}<td class="num dim">${bytes(r.downBytes + r.upBytes)}</td></tr>`;
   }).join('');
   const info = (t) => `<span class="info" data-tip="${esc(t)}">i</span>`;
   const step = (label, to, enabled, tip) => `<button type="button" class="chip-btn" data-go="${to}" ${enabled ? '' : 'disabled'} data-tip="${tip}">${label}</button>`;
-  const pager = pages <= 1 ? '' : `<div class="pager">${step('Newest', 1, runsPage > 1, 'First page: the newest runs')}${step('← Newer', runsPage - 1, runsPage > 1, 'Previous page')}
+  const th = (by, label, cls = '', tip = '') => {
+    const on = by === runsSort;
+    return `<th${cls ? ` class="${cls}"` : ''}${on ? ` aria-sort="${runsAsc ? 'ascending' : 'descending'}"` : ''}><button type="button" class="sort" data-sort="${by}">${label}${on ? (runsAsc ? ' ↑' : ' ↓') : ''}</button>${tip && info(tip)}</th>`;
+  };
+  const byTime = runsSort === 'when' && !runsAsc;
+  const [wFirst, wPrev, wNext, wLast] = byTime ? ['Newest', '← Newer', 'Older →', 'Oldest'] : ['First', '← Prev', 'Next →', 'Last'];
+  const pager = pages <= 1 ? '' : `<div class="pager">${step(wFirst, 1, runsPage > 1, byTime ? 'First page: the newest runs' : 'First page')}${step(wPrev, runsPage - 1, runsPage > 1, 'Previous page')}
       ${pageItems(runsPage, pages).map((n) => (n === null ? '<span class="gap">…</span>' : `<button type="button" class="chip-btn" role="radio" aria-checked="${n === runsPage}" data-go="${n}" aria-label="Page ${n}">${n}</button>`)).join('')}
-      ${step('Older →', runsPage + 1, runsPage < pages, 'Next page')}${step('Oldest', pages, runsPage < pages, 'Last page: the oldest runs')}
+      ${step(wNext, runsPage + 1, runsPage < pages, 'Next page')}${step(wLast, pages, runsPage < pages, byTime ? 'Last page: the oldest runs' : 'Last page')}
       <span class="jump">Go to page <input type="number" min="1" max="${pages}" value="${runsPage}" aria-label="Page number, 1 to ${pages}"> of ${pages} <button type="button" class="chip-btn" data-jump>Go</button></span></div>`;
   const el = document.getElementById('v-runs');
-  el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>When</th><th>Size</th><th class="num">Download</th><th class="num">Upload</th>
-      <th class="num">Latency${info('<b>Latency</b>Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.')}</th>
-      <th class="num">Loss</th><th class="num">Ran for</th>
-      <th class="num">Meter saw${info('<b>Meter saw</b>The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.')}</th>
-      <th class="num">Data spent</th></tr></thead><tbody>${body}</tbody></table></div>${pager}
+  el.innerHTML = `<div class="table-wrap"><table><thead><tr>${th('when', 'When')}${th('size', 'Size')}${th('down', 'Download', 'num')}${th('up', 'Upload', 'num')}
+      ${th('latency', 'Latency', 'num', '<b>Latency</b>Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.')}
+      ${th('loss', 'Loss', 'num')}${th('ran', 'Ran for', 'num')}
+      ${th('saw', 'Meter saw', 'num', '<b>Meter saw</b>The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.')}
+      ${th('spent', 'Data', 'num')}</tr></thead><tbody>${body}</tbody></table></div>${pager}
     <div class="note">Results are kept in <code>speedtests.jsonl</code> beside the history, one line per run, and survive anything that keeps the history.</div>`;
   const first = (runsPage - 1) * PAGE_SIZE + 1, last = Math.min(runsPage * PAGE_SIZE, RUNS.length);
   document.getElementById('v-runs-count').textContent = `${first}–${last} of ${count(RUNS.length)}`;
   el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { runsPage = +b.dataset.go; drawRuns(); }));
+  el.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => {
+    const by = b.dataset.sort;
+    runsAsc = by === runsSort ? !runsAsc : by === 'size';
+    runsSort = by;
+    runsPage = 1;
+    drawRuns();
+    el.querySelector(`[data-sort="${by}"]`).focus();
+  }));
   const input = el.querySelector('.jump input');
   const submit = () => { const v = parseInt(input.value, 10); if (v >= 1) { runsPage = Math.min(v, pages); drawRuns(); } };
   el.querySelector('[data-jump]')?.addEventListener('click', submit);

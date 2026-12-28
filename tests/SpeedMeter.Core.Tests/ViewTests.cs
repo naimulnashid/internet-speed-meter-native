@@ -7,6 +7,30 @@ namespace SpeedMeter.Core.Tests;
 
 public class ViewTests
 {
+    [Fact]
+    public void Runs_sort_over_all_of_them_with_a_missing_figure_last_either_way()
+    {
+        static (SpeedTestResult, MeterPeak?) Run(int day, string profile, double down, LossResult? loss, double? saw) => (new SpeedTestResult
+        {
+            At = new DateTime(2026, 11, day, 12, 0, 0, DateTimeKind.Utc), Profile = profile, DownBps = down, UpBps = 1, PeakDownBps = down,
+            LatencyMs = 20, JitterMs = 1, Loss = loss, DownBytes = 1, UpBytes = 1, DownSeconds = 5, UpSeconds = 5,
+        }, saw is { } s ? new MeterPeak(s, false) : null);
+        static LossResult Lost(int n) => new(new LossCount(100, n), new LossCount(0, 0), new LossCount(0, 0));
+        var runs = new[] { Run(1, "thorough", 10, null, 11), Run(2, "standard", 30, Lost(2), null), Run(3, "standard", 20, Lost(0), 21) };
+
+        string Days(RunColumn by, bool ascending) => string.Join(' ', RunOrder.Sort(runs, by, ascending).Select(r => r.Run.At.Day));
+        Assert.Equal("3 2 1", Days(RunColumn.When, false));
+        Assert.Equal("2 3 1", Days(RunColumn.Download, false));
+        Assert.Equal("1 3 2", Days(RunColumn.Download, true));
+        Assert.Equal("2 3 1", Days(RunColumn.Loss, false));
+        Assert.Equal("3 2 1", Days(RunColumn.Loss, true));
+        Assert.Equal("3 1 2", Days(RunColumn.MeterSaw, false));
+        Assert.Equal("1 3 2", Days(RunColumn.MeterSaw, true));
+        // Two of one size, and three of one latency: the newest first.
+        Assert.Equal("3 2 1", Days(RunColumn.Size, true));
+        Assert.Equal("3 2 1", Days(RunColumn.Latency, true));
+    }
+
     [Theory]
     [InlineData(1, 1, "1")]
     [InlineData(1, 5, "1 2 3 4 5")]

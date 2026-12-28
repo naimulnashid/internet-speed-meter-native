@@ -9,9 +9,11 @@ namespace SpeedMeter.App.Controls;
 /// A column: its header, an optional info tip, a width, which side it aligns
 /// to (text left, figures right, by default the first column only is left),
 /// and for a sortable column the click and whether it is the sorted one.
+/// <paramref name="Focus"/> gives its header the keyboard once drawn: a sort
+/// redraws the table, and would otherwise drop the focus that pressed it.
 /// </summary>
 public sealed record Column(string Header, (string Label, string Text)? Tip = null, double? Width = null, bool? Left = null,
-    Action? OnSort = null, string? SortMark = null)
+    Action? OnSort = null, string? SortMark = null, bool Focus = false)
 {
     public bool IsLeft(int index) => Left ?? index == 0;
 }
@@ -19,12 +21,13 @@ public sealed record Column(string Header, (string Label, string Text)? Tip = nu
 /// <summary>
 /// A data table in the dashboard's style: small uppercase headers, figures
 /// right-aligned in tabular digits, rows ruled faintly and lit on hover, and a
-/// footer row ruled a shade brighter. Wider than its panel, it scrolls sideways
-/// rather than squeezing.
+/// footer row ruled a shade brighter. Only when its columns cannot fit the panel
+/// does it scroll sideways, rather than squeeze.
 /// </summary>
 public sealed class DataTable
 {
-    public double MinWidth { get; init; } = 640;
+    /// <summary>Beside a cell. Nine columns have to fit a 1707-wide window at 150% zoom.</summary>
+    private const double Gutter = 7;
 
     /// <summary>Vertical padding of a body cell.</summary>
     public double RowPadding { get; init; } = 13;
@@ -56,8 +59,7 @@ public sealed class DataTable
             caps.IsTextSelectionEnabled = false;
             head.Children.Add(caps);
             if (column.SortMark is { } mark) head.Children.Add(Ui.Text(mark, TextStyle.Label, 600, OnyxTheme.AccentBrightBrush, selectable: false));
-            if (column.Tip is { } tip) head.Children.Add(Ui.InfoTip(tip.Label, tip.Text));
-            UIElement headContent = head;
+            var headContent = head;
             if (column.OnSort is { } sort)
             {
                 // A button, so the sort is reachable by keyboard as well as mouse.
@@ -78,11 +80,15 @@ public sealed class DataTable
                 OnyxCursor.Hand(button);
                 button.Click += (_, _) => sort();
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Sort by {column.Header}");
-                headContent = button;
+                if (column.Focus) button.Loaded += (_, _) => button.Focus(FocusState.Programmatic);
+                headContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = head.HorizontalAlignment, VerticalAlignment = VerticalAlignment.Center };
+                headContent.Children.Add(button);
             }
+            // Beside the sort button, not in it: pressing the tip is not a sort.
+            if (column.Tip is { } tip) headContent.Children.Add(Ui.InfoTip(tip.Label, tip.Text));
             var cell = new Border
             {
-                Padding = new Thickness(14, 11, 14, 11),
+                Padding = new Thickness(Gutter, 11, Gutter, 11),
                 BorderBrush = OnyxTheme.BorderBrush,
                 BorderThickness = new Thickness(0, 0, 0, 1),
                 Child = headContent,
@@ -126,7 +132,7 @@ public sealed class DataTable
             if (content.Tag as string != "stretch")
                 content.HorizontalAlignment = _columns[i].IsLeft(i) ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             content.VerticalAlignment = VerticalAlignment.Center;
-            content.Margin = new Thickness(14, RowPadding, 14, RowPadding);
+            content.Margin = new Thickness(Gutter, RowPadding, Gutter, RowPadding);
             // Cells stay hit-testable (a swatch carries a tooltip), so they
             // light the row too.
             content.PointerEntered += Lit;
@@ -140,16 +146,12 @@ public sealed class DataTable
     public int RowCount => _row - 1;
 
     /// <summary>The table in its sideways scroller.</summary>
-    public ScrollViewer Build()
+    public ScrollViewer Build() => new()
     {
-        _grid.MinWidth = MinWidth;
-        return new ScrollViewer
-        {
-            Content = _grid,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollMode = ScrollMode.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            VerticalScrollMode = ScrollMode.Disabled,
-        };
-    }
+        Content = _grid,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollMode = ScrollMode.Auto,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        VerticalScrollMode = ScrollMode.Disabled,
+    };
 }

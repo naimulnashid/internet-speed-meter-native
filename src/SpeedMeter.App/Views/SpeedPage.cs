@@ -82,11 +82,17 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         static string When(Peak peak) => peak.AtUtc is { } at ? Format.Stamp(at) : "never observed";
         static UIElement Down() => Parts.Icon("\uE896", Directions.DownBrush);
         static UIElement Up() => Parts.Icon("\uE898", Directions.UpBrush);
+        // Each peak goes to the chart it is the top of. The panels are built
+        // first, so the cards above them have somewhere to go.
+        var daily = DailyPanel(data);
+        var every = data.AllDays.Count(d => d.Stats is not null) > 1 ? AllDaysPanel(data) : null;
+        (string, Action)? ToDaily(string card) => ($"{card}: show the daily peak chart", () => ctx.ScrollTo(daily));
+        (string, Action)? ToEvery(string card) => every is null ? null : ($"{card}: show the daily peak of all days", () => ctx.ScrollTo(every));
         page.Children.Add(Parts.Grid(215,
-            Parts.FigureCard("Today's fastest second down", Parts.RateValue(data.TodayDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.TodayDown)], 0, Down()),
-            Parts.FigureCard("Today's fastest second up", Parts.RateValue(data.TodayUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.TodayUp)], 60, Up()),
-            Parts.FigureCard("Fastest second down", Parts.RateValue(data.BestDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.BestDown)], 120, Down()),
-            Parts.FigureCard("Fastest second up", Parts.RateValue(data.BestUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.BestUp)], 180, Up())));
+            Parts.FigureCard("Today's peak down", Parts.RateValue(data.TodayDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.TodayDown)], 0, Down(), link: ToDaily("Today's peak down")),
+            Parts.FigureCard("Today's peak up", Parts.RateValue(data.TodayUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.TodayUp)], 60, Up(), link: ToDaily("Today's peak up")),
+            Parts.FigureCard("All-time peak down", Parts.RateValue(data.BestDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.BestDown)], 120, Down(), link: ToEvery("All-time peak down")),
+            Parts.FigureCard("All-time peak up", Parts.RateValue(data.BestUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.BestUp)], 180, Up(), link: ToEvery("All-time peak up"))));
 
         // The second row ends with how much history the figures stand on.
         var sustained = data.Sustained ?? [];
@@ -105,8 +111,8 @@ public sealed class SpeedPage(PageContext ctx) : IPage
                 : "The best sustained averages need the raw log, and raw recording is switched off (`rawfolder` is empty in settings.ini)."));
         }
 
-        page.Children.Add(DailyPanel(data));
-        if (data.AllDays.Count(d => d.Stats is not null) > 1) page.Children.Add(AllDaysPanel(data));
+        page.Children.Add(daily);
+        if (every is not null) page.Children.Add(every);
         return page;
     }
 
@@ -137,6 +143,7 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         var body = new StackPanel();
         body.Children.Add(new DailyPeakLineChart(data.AllDays, data.Units, animate: !Motion.Quiet));
         body.Children.Add(Parts.Legend());
-        return Ui.Panel("Daily peak, all days", $"Since {Format.Day(data.AllDays[0].Day)}", null, body);
+        var peak = data.BestDown.AtUtc is { } at ? Parts.Callout("Fastest day", Format.DayShort(at.ToLocalTime()), "↓ " + Format.Rate(data.BestDown.BytesPerSecond, data.Units)) : null;
+        return Ui.Panel("Daily peak, all days", $"Since {Format.Day(data.AllDays[0].Day)}", peak, body);
     }
 }

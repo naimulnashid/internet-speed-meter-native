@@ -48,11 +48,17 @@ public sealed class SpeedChart : ChartSurface
     {
         _cursor = null;
         _dot = null;
-        if (_points.Count < 2) return;
-
         var plotLeft = Left + YAxisWidth;
         var plotRight = W - Right;
         var plotBottom = H - Bottom - XAxisHeight;
+        if (_points.Count < 2)
+        {
+            // An instrument waiting, like the dial: the plot it will fill, with
+            // only the zero named, as there is no scale before there is a rate.
+            for (var i = 0; i < 3; i++) Plot.Children.Add(ChartKit.HLine(plotLeft, plotRight, Top + i * (plotBottom - Top) / 2, OnyxTheme.ChartGridBrush));
+            ChartKit.Label(Plot, "0", plotLeft - 10, plotBottom, 1);
+            return;
+        }
         var max = Math.Max(_points.Max(p => p.Bps), _average ?? 0);
         var top = Axes.RateGrid(Plot, max, _units, plotLeft, plotRight, Top, plotBottom, tickCount: 3);
         var span = Math.Max(1, _points[^1].T);

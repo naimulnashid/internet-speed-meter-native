@@ -244,7 +244,7 @@
     </article>
 
     <article class="viz wide">
-      <header><h3>Daily peak, all days</h3></header>
+      <header><h3>Daily peak, all days</h3><div class="callout" id="v-peak-best"></div></header>
       <p>The same daily peaks for <b>every day on record</b>, as a line each way: more days than bars can show. This history's line was upgraded part-way through, and the step shows.</p>
       <div class="chart" id="v-peak-lines"></div>
       <div class="legend"><span><i class="sw-down"></i>Down</span><span><i class="sw-up"></i>Up</span></div>
@@ -350,7 +350,7 @@
     <div class="feat card">
       <h3>Speed page</h3>
       <ul>
-        <li>Today's fastest second down and up, and the fastest ever, each with its minute.</li>
+        <li>Today's peak down and up, and the all-time peaks, each with its minute. A click goes to the chart it tops.</li>
         <li>Best sustained 10 s, 1 min and 5 min download averages.</li>
         <li><b>On record</b>: how many days the history covers, and since when.</li>
         <li>The daily peak over 7 or 30 days as bars, and of every day on record as lines.</li>
@@ -377,7 +377,7 @@
         <li>Size and connections, both rates, the three latencies, loss, how long it ran, data spent.</li>
         <li><b>Meter saw</b>: the fastest second the meter logged at the adapter during the run.</li>
         <li>Runs from the earlier web dashboard read as they are, including ones taken on a phone.</li>
-        <li>25 to a page, with a full pager and Go to page.</li>
+        <li>Every column sorts, over all the runs; 25 to a page, with a full pager and Go to page.</li>
       </ul>
     </div>
 
@@ -385,7 +385,7 @@
       <h3>The dashboard</h3>
       <ul>
         <li>Dark (the default), light, or follow Windows. Light is designed on its own, measured to keep every shade visible on white.</li>
-        <li>Zoom with <b>Ctrl+Plus</b>, <b>Ctrl+Minus</b>, <b>Ctrl+0</b> or <b>Ctrl+mouse wheel</b>; <b>F5</b> re-reads the history.</li>
+        <li>Zoom with <b>Ctrl+Plus</b>, <b>Ctrl+Minus</b>, <b>Ctrl+0</b> or <b>Ctrl+mouse wheel</b>; <b>F5</b> or <b>Ctrl+R</b> re-reads the history.</li>
         <li>Loading skeletons that are each page's own layout; cards rise in and numbers count up, skipped when Windows has animations off.</li>
         <li>Refreshes itself each time a minute is written, without replaying anything.</li>
         <li><b>Export history as CSV</b>, and open the history, raw samples or settings folder.</li>
@@ -458,7 +458,7 @@
 <footer class="foot">
   <div class="wrap foot-inner">
     <span>Every number on this page is invented. The speed test uses Cloudflare's public endpoint; this project is not affiliated with Cloudflare.</span>
-    <span><a href="https://github.com/naimulnashid/internet-speed-meter-native">GitHub</a> · <a href="https://github.com/naimulnashid/internet-speed-meter-native/blob/main/LICENSE">MIT License</a></span>
+    <span>v{{VERSION}} · <a href="https://github.com/naimulnashid/internet-speed-meter-native">GitHub</a> · <a href="https://github.com/naimulnashid/internet-speed-meter-native/blob/main/LICENSE">MIT License</a></span>
   </div>
 </footer>
 

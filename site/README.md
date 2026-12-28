@@ -53,7 +53,8 @@ files outside the root directory, which is how the screenshots, the icon
 and the social card get in.
 
 **A push builds only when the site could have changed**: something under
-`site/`, `docs/screenshots/`, the app icon or the social card differs from the last successful
+`site/`, `docs/screenshots/`, the app icon, the social card or `Directory.Build.props`
+(the version in the footer) differs from the last successful
 deployment (`ignoreCommand`; exit 0 skips, anything else builds). With no
 previous deployment, or one whose commit is not in Vercel's clone, the command
 fails and the build runs, so it errs towards building. Any other file the site

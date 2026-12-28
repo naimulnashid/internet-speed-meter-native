@@ -118,7 +118,9 @@ public sealed class DailyPeakLineChart(IReadOnlyList<(DateTime Day, DayStats? St
         [
             new TooltipRow("↓ Peak", Format.Rate(stats.Down.BytesPerSecond, units), Swatch: Directions.Down),
             new TooltipRow("↑ Peak", Format.Rate(stats.Up.BytesPerSecond, units), Swatch: Directions.Up),
-        ]);
+            new TooltipRow("↓ Moved", Format.Bytes(stats.DownBytes)),
+            new TooltipRow("↑ Moved", Format.Bytes(stats.UpBytes)),
+        ], note: $"Recorded {Format.Duration(TimeSpan.FromSeconds(stats.Seconds))}");
 
         void Place(Ellipse dot, double value)
         {

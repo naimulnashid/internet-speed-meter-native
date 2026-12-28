@@ -19,6 +19,9 @@ public sealed class PageContext
     /// <summary>Reloads and rebuilds the current page in place, keeping the scroll position.</summary>
     public required Action Redraw { get; init; }
 
+    /// <summary>Scrolls the page so an element on it sits at the top of the view.</summary>
+    public required Action<FrameworkElement> ScrollTo { get; init; }
+
     public required Window Window { get; init; }
 }
 

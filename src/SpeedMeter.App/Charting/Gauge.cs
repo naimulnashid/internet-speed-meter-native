@@ -25,8 +25,13 @@ namespace SpeedMeter.App.Charting;
 /// </remarks>
 public sealed class Gauge : Grid
 {
-    /// <summary>10 KB/s to 100 MB/s: about 80 Kbps to 800 Mbps.</summary>
-    private const double MinBps = 1e4, MaxBps = 1e8;
+    /// <summary>
+    /// The labelled marks, in bytes a second: round in the unit SHOWN, so 100
+    /// Kbps to 1 Gbps, or 10 KB/s to 100 MB/s. One set for both read 80 Kbps,
+    /// 800 Kbps, 8 Mbps in bits.
+    /// </summary>
+    private static readonly double[] BitTicks = [1e5 / 8, 1e6 / 8, 1e7 / 8, 1e8 / 8, 1e9 / 8];
+    private static readonly double[] ByteTicks = [10 * 1024.0, 100 * 1024.0, 1024 * 1024.0, 10 * 1024 * 1024.0, 100 * 1024 * 1024.0];
 
     /// <summary>Opens at the bottom: starts bottom-left, sweeps over the top, ends bottom-right.</summary>
     private const double StartAngle = 135, Sweep = 270;
@@ -35,6 +40,7 @@ public sealed class Gauge : Grid
 
     private readonly Canvas _canvas = new() { Width = 264, Height = 222 };
     private readonly UnitMode _units;
+    private readonly double[] _ticks;
     private readonly Microsoft.UI.Xaml.Shapes.Path _value = new() { StrokeThickness = 14, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
     private readonly Line _needle = new() { StrokeThickness = 3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, X1 = Cx + 12, Y1 = Cy + 10 };
     private readonly Ellipse _hub = new() { Width = 14, Height = 14, StrokeThickness = 2.5 };
@@ -50,6 +56,7 @@ public sealed class Gauge : Grid
     public Gauge(UnitMode units)
     {
         _units = units;
+        _ticks = units == UnitMode.Bits ? BitTicks : ByteTicks;
         MaxWidth = 340;
         HorizontalAlignment = HorizontalAlignment.Center;
         var box = new Viewbox { Child = _canvas, Stretch = Stretch.Uniform };
@@ -64,7 +71,7 @@ public sealed class Gauge : Grid
         layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = Arc(1), Stroke = OnyxTheme.BorderStrongBrush, StrokeThickness = 14, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
         layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = Arc(1), Stroke = OnyxTheme.TextFaintBrush, StrokeThickness = 1, Opacity = 0.35 });
 
-        foreach (var decade in new[] { 1e4, 1e5, 1e6, 1e7 })
+        foreach (var decade in _ticks[..^1])
         {
             foreach (var minor in new[] { decade * 2, decade * 5 })
             {
@@ -77,14 +84,17 @@ public sealed class Gauge : Grid
 
         layer.Children.Add(_value);
 
-        foreach (var tick in new[] { 1e4, 1e5, 1e6, 1e7, 1e8 })
+        foreach (var tick in _ticks)
         {
             var a = StartAngle + Sweep * Fraction(tick);
             var (ix, iy) = PointAt(a, R - 12);
             var (ox, oy) = PointAt(a, R + 12);
-            var (lx, ly) = PointAt(a, R + 36);
+            // Beside the dial a label grows away from it, or a wide one ("100 Mbps") runs into its own tick.
+            var side = Math.Cos(a * Math.PI / 180);
+            var beside = Math.Abs(side) > 0.9;
+            var (lx, ly) = PointAt(a, beside ? R + 18 : R + 36);
             layer.Children.Add(new Line { X1 = ix, Y1 = iy, X2 = ox, Y2 = oy, Stroke = OnyxTheme.TextFaintBrush, StrokeThickness = 1.5 });
-            ChartKit.Label(layer, Format.RateTick(tick, units), lx, ly, 0, TextStyle.Caption);
+            ChartKit.Label(layer, Format.RateTick(tick, units), lx, ly, beside ? (side > 0 ? -1 : 1) : 0, TextStyle.Caption);
         }
 
         // The needle and hub are drawn in the layer's own coordinates.
@@ -170,10 +180,10 @@ public sealed class Gauge : Grid
         Recenter(_unit);
     }
 
-    private static double Fraction(double bps) =>
-        !(bps > 0) ? 0 : Math.Clamp((Math.Log10(bps) - Math.Log10(MinBps)) / (Math.Log10(MaxBps) - Math.Log10(MinBps)), 0, 1);
+    private double Fraction(double bps) =>
+        !(bps > 0) ? 0 : Math.Clamp(Math.Log(bps / _ticks[0]) / Math.Log(_ticks[^1] / _ticks[0]), 0, 1);
 
-    private static double FromFraction(double f) => f <= 0 ? 0 : Math.Pow(10, Math.Log10(MinBps) + f * (Math.Log10(MaxBps) - Math.Log10(MinBps)));
+    private double FromFraction(double f) => f <= 0 ? 0 : _ticks[0] * Math.Pow(_ticks[^1] / _ticks[0], f);
 
     private static (double X, double Y) PointAt(double angleDeg, double radius)
     {

@@ -64,7 +64,7 @@ public static class Parts
     }
 
     /// <summary>A figure card: label (with an optional icon at the right), the value, and lines under it.</summary>
-    public static Border FigureCard(string label, UIElement value, IEnumerable<string?> lines, int delay = 0, UIElement? icon = null, UIElement? footer = null)
+    public static Border FigureCard(string label, UIElement value, IEnumerable<string?> lines, int delay = 0, UIElement? icon = null, UIElement? footer = null, (string Name, Action Open)? link = null)
     {
         var stack = new StackPanel();
         var head = new Microsoft.UI.Xaml.Controls.Grid();
@@ -95,9 +95,27 @@ public static class Parts
             f.Margin = new Thickness(0, 16, 0, 0);
             stack.Children.Add(f);
         }
-        var card = Ui.Card(stack, new Thickness(25.6), hover: true);
+        // A card with a chart in it does not lift: the chart would move under the pointer reading it.
+        var card = Ui.Card(stack, new Thickness(25.6), hover: footer is null);
+        if (link is { } to) Ui.Clickable(card, to.Name, to.Open);
         Ui.Rise(card, delay);
         return card;
+    }
+
+    /// <summary>A chart's highest value, at the top right of its head: when it was, and what it was.</summary>
+    public static StackPanel Callout(string label, string date, string value)
+    {
+        var box = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, HorizontalAlignment = HorizontalAlignment.Right };
+        var l = Ui.Caps(label);
+        l.VerticalAlignment = VerticalAlignment.Bottom;
+        head.Children.Add(l);
+        head.Children.Add(Ui.Text(date, TextStyle.Small, 500, OnyxTheme.TextDimBrush));
+        box.Children.Add(head);
+        var v = Ui.Text(value, TextStyle.H2, 650, OnyxTheme.AccentBrightBrush, -0.02, numeric: true);
+        v.HorizontalAlignment = HorizontalAlignment.Right;
+        box.Children.Add(v);
+        return box;
     }
 
     public static FitGrid Grid(double min, params UIElement[] children)

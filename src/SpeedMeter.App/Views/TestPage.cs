@@ -36,6 +36,9 @@ public sealed class TestPage(PageContext ctx) : IPage
     private const int PageSize = 25;
     private TestData? _data;
     private int _page = 1;
+    private RunColumn _sort = RunColumn.When;
+    private bool _ascending;
+    private bool _sorted;
 
     // The parts a run updates in place, ten times a second.
     private Gauge? _gauge;
@@ -55,13 +58,23 @@ public sealed class TestPage(PageContext ctx) : IPage
         var all = SpeedTestStore.ReadAll(settings.LogFolder);
         var pages = Pages.Count(all.Count, PageSize);
         _page = Math.Clamp(_page, 1, pages);
-        var slice = all.Skip((_page - 1) * PageSize).Take(PageSize).ToList();
 
-        // Runs taken on another device measured THAT device; the meter has nothing to say about them.
-        var local = slice.Where(r => r.Device is null).ToList();
+        // What the meter saw is read from the history, so for the page shown
+        // only - unless it is what the runs are sorted by.
+        var bySaw = _sort == RunColumn.MeterSaw;
+        IEnumerable<(SpeedTestResult Run, MeterPeak? Saw)> runs = bySaw ? WithMeter(all, settings) : all.Select(r => (r, (MeterPeak?)null));
+        var slice = RunOrder.Sort(runs, _sort, _ascending).Skip((_page - 1) * PageSize).Take(PageSize).ToList();
+        if (!bySaw) slice = WithMeter([.. slice.Select(r => r.Run)], settings);
+        _data = new TestData(settings.Units, [.. slice.Select(r => new RunRow(r.Run, r.Saw))], all.Count, _page, pages);
+    }
+
+    /// <summary>Each run with what the meter saw during it. One taken on another device measured THAT device; the meter has nothing to say about it.</summary>
+    private static List<(SpeedTestResult Run, MeterPeak? Saw)> WithMeter(IReadOnlyList<SpeedTestResult> runs, MeterSettings settings)
+    {
+        var local = runs.Where(r => r.Device is null).ToList();
         var saw = HistoryStats.MeterPeaks(settings.LogFolder, settings.RawFolder, local.Select(r => (r.At.ToUniversalTime(), r.DownSeconds + r.UpSeconds)).ToList());
-        var rows = slice.Select(r => new RunRow(r, r.Device is null ? saw[local.IndexOf(r)] : null)).ToList();
-        _data = new TestData(settings.Units, rows, all.Count, _page, pages);
+        var next = 0;
+        return [.. runs.Select(r => (r, r.Device is null ? saw[next++] : null))];
     }
 
     public UIElement Build()
@@ -310,13 +323,24 @@ public sealed class TestPage(PageContext ctx) : IPage
 
     private Border RunsPanel(TestData data)
     {
+        Column Sortable(string header, RunColumn by, (string Label, string Text)? tip = null, bool? left = null) =>
+            new(header, tip, Left: left, OnSort: () =>
+            {
+                _ascending = _sort == by ? !_ascending : RunOrder.StartsAscending(by);
+                _sort = by;
+                _page = 1;
+                _sorted = true;
+                ctx.Redraw();
+            }, SortMark: _sort == by ? (_ascending ? "↑" : "↓") : null, Focus: _sorted && _sort == by);
+
         var table = new DataTable([
-            new("When"), new("Size", Left: true), new("Download"), new("Upload"),
-            new("Latency", ("Latency", "Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.")),
-            new("Loss"), new("Ran for"),
-            new("Meter saw", ("Meter saw", "The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.")),
-            new("Data spent"),
-        ]) { MinWidth = 1080, RowPadding = 11 };
+            Sortable("When", RunColumn.When), Sortable("Size", RunColumn.Size, left: true), Sortable("Download", RunColumn.Download), Sortable("Upload", RunColumn.Upload),
+            Sortable("Latency", RunColumn.Latency, ("Latency", "Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.")),
+            Sortable("Loss", RunColumn.Loss), Sortable("Ran for", RunColumn.RanFor),
+            Sortable("Meter saw", RunColumn.MeterSaw, ("Meter saw", "The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.")),
+            Sortable("Data", RunColumn.DataSpent),
+        ]) { RowPadding = 11 };
+        _sorted = false;
 
         foreach (var (r, seen) in data.Runs)
         {
@@ -324,12 +348,17 @@ public sealed class TestPage(PageContext ctx) : IPage
             var latency = r.LoadedLatencyMs is null && r.LoadedUpLatencyMs is null
                 ? $"{r.LatencyMs:0} ms"
                 : $"{r.LatencyMs:0} / {Dash(r.LoadedLatencyMs)} / {Dash(r.LoadedUpLatencyMs)} ms";
-            var loss = r.Loss is { } l ? Percent(l.Total) : "—";
-            var ran = DataTable.Cell($"{r.DownSeconds:0.0}s{(r.TooShort ? " ⚠" : "")}", r.TooShort ? OnyxTheme.DangerBrush : OnyxTheme.TextDimBrush);
-            if (r.TooShort) Ui.SetTip(ran, "Too short to be reliable");
+            var loss = r.Loss is { } l ? Percent(l.Total) : "-";
+            var ran = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Background = OnyxTheme.TransparentBrush };
+            if (r.TooShort)
+            {
+                ran.Children.Add(new FontIcon { Glyph = "\uE7BA", FontSize = 13, Foreground = OnyxTheme.DangerBrush, VerticalAlignment = VerticalAlignment.Center });
+                Ui.SetTip(ran, "Too short to be reliable");
+            }
+            ran.Children.Add(DataTable.Cell($"{r.DownSeconds:0.0}s", r.TooShort ? OnyxTheme.DangerBrush : OnyxTheme.TextDimBrush));
             var lossCell = DataTable.Cell(loss, OnyxTheme.TextDimBrush);
             if (r.Loss is { } ll) Ui.SetTip(lossCell, $"idle {Percent(ll.Idle)} · download {Percent(ll.Down)} · upload {Percent(ll.Up)} · {ll.Total.Lost} of {ll.Total.Sent} pings lost");
-            var seenCell = DataTable.Cell(r.Device is not null || seen is null ? "—" : (seen.Value.AtMost ? "≤ " : "") + Format.Rate(seen.Value.BytesPerSecond, data.Units), OnyxTheme.TextDimBrush);
+            var seenCell = DataTable.Cell(r.Device is not null || seen is null ? "-" : (seen.Value.AtMost ? "≤ " : "") + Format.Rate(seen.Value.BytesPerSecond, data.Units), OnyxTheme.TextDimBrush);
             if (r.Device is not null) Ui.SetTip(seenCell, "Run on another device; the meter only sees this PC");
             table.AddRow([
                 Parts.MonoCell(Format.StampIso(r.At.ToUniversalTime())),
@@ -348,8 +377,8 @@ public sealed class TestPage(PageContext ctx) : IPage
         body.Children.Add(table.Build());
         if (data.Pages > 1)
         {
-            // Onyx's pager: page 1 is the newest, so the ends read Newest and Oldest.
-            var pager = new Pager(data.Page, data.Total, "runs", PageOrder.Time, PageSize);
+            // Onyx's pager: newest first, the ends read Newest and Oldest; in any other order, First and Last.
+            var pager = new Pager(data.Page, data.Total, "runs", _sort == RunColumn.When && !_ascending ? PageOrder.Time : PageOrder.Rank, PageSize);
             pager.PageChanged += to =>
             {
                 _page = to;
@@ -360,7 +389,7 @@ public sealed class TestPage(PageContext ctx) : IPage
         return Ui.Panel("Previous runs", null, null, body, rise: false);
     }
 
-    private static string Dash(double? ms) => ms is { } v ? v.ToString("0", CultureInfo.InvariantCulture) : "–";
+    private static string Dash(double? ms) => ms is { } v ? v.ToString("0", CultureInfo.InvariantCulture) : "-";
 
     private static string Percent(LossCount c) => c.Fraction is { } f ? (f * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%" : "-";
 }

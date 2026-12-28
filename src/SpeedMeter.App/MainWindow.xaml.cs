@@ -52,7 +52,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _state = state;
         _route = PageKind.Speed;
-        _ctx = new PageContext { State = state, Navigate = Navigate, Redraw = () => Rebuild(keepScroll: true, quiet: true), Window = this };
+        _ctx = new PageContext { State = state, Navigate = Navigate, Redraw = () => Rebuild(keepScroll: true, quiet: true), ScrollTo = ScrollTo, Window = this };
 
         Zoom.Set(state.Ui.Zoom);
         Zoom.Changed += OnZoomChanged;
@@ -245,14 +245,17 @@ public sealed partial class MainWindow : Window
 
     private void AddKeys()
     {
-        // F5 re-reads the history, as a browser reloads.
-        var f5 = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F5 };
-        f5.Invoked += (_, e) =>
+        // F5 and Ctrl+R re-read the history, as a browser reloads.
+        foreach (var (key, modifiers) in new[] { (Windows.System.VirtualKey.F5, Windows.System.VirtualKeyModifiers.None), (Windows.System.VirtualKey.R, Windows.System.VirtualKeyModifiers.Control) })
         {
-            e.Handled = true;
-            Rebuild(keepScroll: true, quiet: true);
-        };
-        Root.KeyboardAccelerators.Add(f5);
+            var refresh = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
+            refresh.Invoked += (_, e) =>
+            {
+                e.Handled = true;
+                Rebuild(keepScroll: true, quiet: true);
+            };
+            Root.KeyboardAccelerators.Add(refresh);
+        }
 
         // Page zoom, with a browser's keys: Ctrl with =/+ (and Shift, which "+"
         // needs on most layouts), the numpad's + and -, and 0 to reset.
@@ -323,6 +326,9 @@ public sealed partial class MainWindow : Window
         _liveSource.VerticalAlignment = VerticalAlignment.Center;
         _liveDown.MinWidth = 96;
         _liveUp.MinWidth = 96;
+        // Right-aligned in their slots, so a short rate leaves no hole after it.
+        _liveDown.TextAlignment = TextAlignment.Right;
+        _liveUp.TextAlignment = TextAlignment.Right;
         box.Children.Add(_liveDown);
         box.Children.Add(_liveUp);
         Ui.SetTip(box, "Right now, at the adapter: the meter's own reading, once a second.");
@@ -570,6 +576,19 @@ public sealed partial class MainWindow : Window
         _scroller.UpdateLayout();
         _scroller.ChangeView(null, keepScroll ? offset : 0, null, disableAnimation: true);
         ApplyDebugView();
+    }
+
+    /// <summary>
+    /// Scrolls the page so <paramref name="target"/> sits at the top of the
+    /// view. Measured against the scroller, not left to StartBringIntoView,
+    /// which can stop short of the target.
+    /// </summary>
+    private void ScrollTo(FrameworkElement target)
+    {
+        _scroller.UpdateLayout();
+        var top = target.TransformToVisual(_scroller).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+        // The scroller's offset is in the page's own units, as TransformToVisual between two elements inside the zoom is.
+        _scroller.ChangeView(null, Math.Max(0, _scroller.VerticalOffset + top - 16), null, disableAnimation: !Motion.Enabled);
     }
 
     /// <summary>The route's own page, built from stand-in data and turned into a skeleton.</summary>

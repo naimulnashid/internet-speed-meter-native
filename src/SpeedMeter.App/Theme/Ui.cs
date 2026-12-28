@@ -492,6 +492,31 @@ public static class Ui
         return link;
     }
 
+    /// <summary>
+    /// Makes an element a link: a tap anywhere on it, or Enter / Space with
+    /// focus, runs <paramref name="open"/>. The tap is taken with
+    /// handledEventsToo, because selectable text inside marks it handled.
+    /// </summary>
+    public static void Clickable(FrameworkElement element, string name, Action open)
+    {
+        element.AddHandler(UIElement.TappedEvent, new Microsoft.UI.Xaml.Input.TappedEventHandler((_, e) =>
+        {
+            // A button inside (an info tip) does its own thing, not the link's.
+            for (var d = e.OriginalSource as DependencyObject; d is not null && d != element; d = VisualTreeHelper.GetParent(d))
+                if (d is ButtonBase) return;
+            open();
+        }), handledEventsToo: true);
+        OnyxCursor.Hand(element);
+        element.IsTabStop = true;
+        element.UseSystemFocusVisuals = true;
+        element.FocusVisualMargin = new Thickness(-3);
+        element.KeyDown += (_, e) =>
+        {
+            if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space) open();
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(element, name);
+    }
+
     /* ------------------------------------------------------------- Motion */
 
     /// <summary>
