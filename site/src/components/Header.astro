@@ -64,6 +64,28 @@ const nav = [
       menu.querySelector('summary')?.focus();
     }
   });
+
+  // The link of the section being read is marked. A section with no link of
+  // its own leaves the one before it marked.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.header nav a[href^="#"]')];
+  const sections = [...new Set(links.map((link) => link.hash))]
+    .map((hash) => document.querySelector<HTMLElement>(hash))
+    .filter((section) => section !== null);
+  let current: string | undefined;
+  function mark() {
+    const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    const passed = sections.filter((section) => section.getBoundingClientRect().top <= innerHeight * 0.35);
+    const id = (atEnd && scrollY > 0 ? sections : passed).at(-1)?.id;
+    if (id === current) return;
+    current = id;
+    for (const link of links) {
+      if (link.hash === `#${id}`) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+  addEventListener('scroll', mark, { passive: true });
+  addEventListener('resize', mark);
+  mark();
 </script>
 
 <style>
@@ -133,6 +155,17 @@ const nav = [
 
   .nav-wide a:hover {
     color: var(--text);
+  }
+
+  /* The section being read: Onyx's active tab, as accent text underlined. */
+  .nav-wide a[aria-current] {
+    color: var(--accent-bright);
+    text-decoration: underline 2px;
+    text-underline-offset: 7px;
+  }
+
+  .nav-narrow nav a[aria-current] {
+    color: var(--accent-bright);
   }
 
   .header-github,

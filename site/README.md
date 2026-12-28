@@ -11,7 +11,7 @@ shape as the Data Usage, Screen Time and AI Usage sites.
 |---|---|
 | Built with | [Astro](https://astro.build) 7, static output; Geist from Fontsource, self-hosted, so a visit contacts nobody else |
 | Design | Onyx tokens in `src/styles/onyx.css`, copied unchanged from the Onyx repo: refresh it there, never edit it here |
-| Accent | The app's own green, in `src/styles/global.css`. Download is the accent and upload is amber, as on the taskbar |
+| Accent | Onyx's green, by `data-accent` on `<html>` (`src/layouts/Base.astro`). Download is the accent and upload is amber, as on the taskbar |
 | Icons | Lucide shapes inlined in `src/components/Icon.astro`; no icon library ships |
 | Charts | `src/components/Charts.astro` and `src/scripts/charts.js`: drawn from a fixed seed, nobody's connection. Formats, names and rules follow the app's (`src/SpeedMeter.Core/View/`, `src/SpeedMeter.App/Charting/`, `Meter/`, `Views/`), so a change there changes them here |
 | Speed test | Simulated: it downloads nothing. The Connection card shows documentation values only (203.0.113.0/24, AS64500) |

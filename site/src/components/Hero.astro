@@ -37,7 +37,7 @@ import { LINKS } from '../lib/site';
         shot={screenshot('speed')}
         alt="The dashboard's Speed page: today's and all-time peaks, the best sustained averages, and the daily peak chart"
         widths={[640, 960, 1280, 1600, 1920, 2560]}
-        sizes="(min-width: 1480px) 1230px, calc(88vw - 70px)"
+        sizes="(min-width: 1480px) 1110px, (min-width: 901px) calc(100vw - 350px), 100vw"
         crop={16 / 9}
         eager
       />
@@ -116,11 +116,12 @@ import { LINKS } from '../lib/site';
   }
 
   .hero-desk :global(.frame) {
-    width: 88%;
+    width: calc(100% - 290px);
     margin-left: auto;
   }
 
-  /* The panel stands on the taskbar, over the window's lower left corner. */
+  /* The panel stands on the taskbar, over the window's lower left
+     corner; the window starts far enough right to keep its headings clear. */
   .hero-front {
     position: relative;
     margin-top: -300px;
@@ -142,7 +143,7 @@ import { LINKS } from '../lib/site';
     font-size: var(--fs-small);
   }
 
-  @media (max-width: 760px) {
+  @media (max-width: 900px) {
     .hero-desk :global(.frame) {
       width: 100%;
     }

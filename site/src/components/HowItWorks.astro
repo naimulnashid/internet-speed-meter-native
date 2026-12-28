@@ -74,7 +74,7 @@ const files = [
       <h3>The history on disk</h3>
       <p class="muted">Plain files, documented field by field in the README.</p>
       <table>
-        <thead class="visually-hidden"><tr><th>File</th><th>Record</th><th>Holds</th></tr></thead>
+        <thead><tr><th>File</th><th>Record</th><th>Holds</th></tr></thead>
         <tbody>
           {files.map(([file, size, holds]) => <tr><td><code>{file}</code></td><td class="size">{size}</td><td class="muted">{holds}</td></tr>)}
         </tbody>
@@ -207,6 +207,16 @@ const files = [
     margin-top: 12px;
     border-collapse: collapse;
     font-size: var(--fs-body);
+  }
+
+  .disk th {
+    padding: 0 24px 9px 0;
+    color: var(--text-faint);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-align: left;
+    text-transform: uppercase;
   }
 
   .disk td {

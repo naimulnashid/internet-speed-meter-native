@@ -1,23 +1,13 @@
 /*
- * The project site, on Onyx (onyx.css, loaded first), with the app's own
- * accent, green. As in the app, download is the accent and upload is Onyx's
- * series-2, amber.
- *
- * Values are Onyx's (dist/tokens.resolved.json, accent-green).
+ * The project site, on Onyx (onyx.css, loaded first). The accent is Onyx's
+ * green, set by data-accent on <html> (Base.astro). As in the app, download is
+ * the accent and upload is Onyx's series-2, amber.
  */
 
 :root {
   /* Fontsource registers the variable fonts under these names. */
   --font-sans: 'Geist Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', 'Cascadia Mono', ui-monospace, monospace;
-
-  --accent: #00e676;
-  --accent-bright: #00ff84;
-  --accent-fill: #00e676;
-  --on-accent: #000000;
-  --accent-dim: rgba(0, 230, 118, 0.16);
-  --accent-glow: rgba(0, 230, 118, 0.28);
-  --focus-ring: var(--accent);
 
   --down: var(--accent);
   --up: var(--series-2);
@@ -27,28 +17,6 @@
   /* A line straight on the page. Onyx's border shades are made for cards: on
      the light canvas they read as no line. */
   --page-line: color-mix(in srgb, var(--border-input) 50%, var(--canvas));
-}
-
-/* Light: the system setting unless the visitor chose dark, or their choice.
-   The two blocks carry the same values; keep them in step. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) {
-    --accent: #007a3d;
-    --accent-bright: #006633;
-    --accent-fill: #007a3d;
-    --on-accent: #ffffff;
-    --accent-dim: rgba(0, 122, 61, 0.1);
-    --accent-glow: rgba(0, 122, 61, 0.24);
-  }
-}
-
-:root[data-theme='light'] {
-  --accent: #007a3d;
-  --accent-bright: #006633;
-  --accent-fill: #007a3d;
-  --on-accent: #ffffff;
-  --accent-dim: rgba(0, 122, 61, 0.1);
-  --accent-glow: rgba(0, 122, 61, 0.24);
 }
 
 @media (min-width: 720px) {

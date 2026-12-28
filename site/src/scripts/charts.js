@@ -351,10 +351,19 @@ function taskbarHtml(side, withIcon) {
     + `${right}<div class="tb-tray"><span>⌃</span>${withIcon ? '<canvas width="16" height="16" class="tb-icon"></canvas>' : ''}<span>ENG</span></div>${clockHtml()}`;
 }
 
+// The hero's desktop follows the page, so its screenshot, panel and bar match.
+const heroTheme = () => (isLight() ? 'light' : 'dark');
+function drawHeroFlyout() {
+  const el = document.getElementById('hero-flyout');
+  el.className = `flyout fl-${heroTheme()}`;
+  el.innerHTML = flyoutHtml(METER[heroTheme()]);
+}
+
 function drawTaskbars() {
   const hero = document.getElementById('hero-taskbar');
   hero.innerHTML = taskbarHtml('left', false);
-  document.getElementById('hero-flyout').innerHTML = flyoutHtml(METER.dark);
+  hero.className = `tb tb-${heroTheme()}`;
+  drawHeroFlyout();
   const v = document.getElementById('v-taskbar');
   v.className = `tb tb-${meterState.tbTheme}`;
   v.innerHTML = taskbarHtml(meterState.side, true);
@@ -443,8 +452,9 @@ function flyoutHtml(pal) {
       <div class="fl-rate"><span class="tri d"></span><b>${dv}</b><span class="u">${du}</span></div>
       <div class="fl-rate"><span class="tri u"></span><b>${uv}</b><span class="u">${uu}</span></div>
       <div class="fl-graph"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-        <polygon points="0,${H} ${pts(h.down)} ${W},${H}" fill="${pal.down}" fill-opacity="0.38"/>
+        <polygon points="0,${H} ${pts(h.down)} ${W},${H}" fill="${pal.down}" fill-opacity="0.27"/>
         <polyline points="${pts(h.down)}" fill="none" stroke="${pal.down}" stroke-width="1.2"/>
+        <polygon points="0,${H} ${pts(h.up)} ${W},${H}" fill="${pal.up}" fill-opacity="0.27"/>
         <polyline points="${pts(h.up)}" fill="none" stroke="${pal.up}" stroke-width="1.2"/>
       </svg></div>
       <div class="fl-foot"><span>Session&nbsp;&nbsp; ▼ ${total(live.session.down)}&nbsp;&nbsp;&nbsp; ▲ ${total(live.session.up)}</span><span>peak ${speedLong(live.session.peak)}</span></div>
@@ -635,17 +645,22 @@ function drawPeakLines() {
   const el = document.getElementById('v-peak-lines');
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The fastest second of every day on record, down and up">
     ${yAxis(ticks, L, W - R, y)}<g>${line('down', 'var(--down)')}${line('up', 'var(--up)')}</g>${labels}
-    <line id="peak-lines-cursor" y1="${T}" y2="${pb}" stroke="var(--text-faint)" stroke-dasharray="4 4" visibility="hidden"/></svg>`;
+    <line id="peak-lines-cursor" y1="${T}" y2="${pb}" stroke="var(--text-faint)" stroke-dasharray="4 4" visibility="hidden"/>
+    ${['down', 'up'].map((dir) => `<circle class="peak-dot" data-dir="${dir}" r="4.5" fill="var(--${dir})" stroke="var(--bg-panel)" stroke-width="2" visibility="hidden"/>`).join('')}</svg>`;
   document.getElementById('v-peak-best').innerHTML = `Fastest day ${dayShort(RECORDS.bestDown.at)}<b>↓ ${rate(RECORDS.bestDown.bps)}</b>`;
-  const svg = el.querySelector('svg'), cursor = el.querySelector('#peak-lines-cursor');
+  const svg = el.querySelector('svg'), cursor = el.querySelector('#peak-lines-cursor'), dots = el.querySelectorAll('.peak-dot');
   svg.addEventListener('pointermove', (e) => {
     const i = Math.min(pts.length - 1, Math.max(0, Math.round(((svgX(svg, e) - L) / (W - L - R)) * (pts.length - 1))));
     cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i)); cursor.setAttribute('visibility', 'visible');
     const { day, stats: s } = pts[i];
+    dots.forEach((dot) => {
+      if (s) { dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(s[dot.dataset.dir].bps)); }
+      dot.setAttribute('visibility', s ? 'visible' : 'hidden');
+    });
     showTip(`<b>${dayLong(day)}</b>` + (s
       ? dayTip(s) : 'Not recorded'), e.clientX, e.clientY);
   });
-  svg.addEventListener('pointerleave', () => { cursor.setAttribute('visibility', 'hidden'); hideTip(); });
+  svg.addEventListener('pointerleave', () => { [cursor, ...dots].forEach((el) => el.setAttribute('visibility', 'hidden')); hideTip(); });
 }
 
 /* ------------------------------------------------------------------ Test page: the gauge (Gauge.cs) */
@@ -793,11 +808,6 @@ const SAMPLE = (() => {
   return { down: legSeries(rnd, r.downBps, r.downSeconds), up: legSeries(rnd, r.upBps, r.upSeconds), run: r };
 })();
 
-function drawLegs() {
-  drawLeg(document.getElementById('v-leg-down'), SAMPLE.down, false, SAMPLE.run.downBps);
-  drawLeg(document.getElementById('v-leg-up'), SAMPLE.up, true, SAMPLE.run.upBps);
-}
-
 /* ------------------------------------------------------------------ Test page: the run (TestPage.cs, simulated) */
 
 const test = {
@@ -814,7 +824,7 @@ const PHASES = {
   saving: ['Saving', 'Writing the result beside the history.'],
   done: ['Done', 'The result is saved below with the other runs.'],
 };
-let testGauge, dialGauge;
+let testGauge;
 const busy = () => ['latency', 'download', 'upload', 'saving'].includes(test.phase);
 
 const ICON_DOWN = '<svg viewBox="0 0 24 24" stroke="var(--down)"><path d="M12 4v13M6 11l6 6 6-6M5 21h14"/></svg>';
@@ -1040,7 +1050,7 @@ function drawRuns(fresh = false) {
   const byTime = runsSort === 'when' && !runsAsc;
   const [wFirst, wPrev, wNext, wLast] = byTime ? ['Newest', 'Newer', 'Older', 'Oldest'] : ['First', 'Prev', 'Next', 'Last'];
   const pager = pages <= 1 ? '' : `<div class="pager"><span class="showing">Showing ${(runsPage - 1) * PAGE_SIZE + 1}-${Math.min(runsPage * PAGE_SIZE, RUNS.length)} of ${count(RUNS.length)} runs</span>${step(wFirst, 1, runsPage > 1, byTime ? 'First page: the newest runs' : 'First page')}${step(wPrev, runsPage - 1, runsPage > 1, 'Previous page')}
-      ${pageItems(runsPage, pages).map((n) => (n === null ? '<span class="gap">…</span>' : `<button type="button" class="chip-btn" role="radio" aria-checked="${n === runsPage}" data-go="${n}" aria-label="Page ${n}">${n}</button>`)).join('')}
+      ${pageItems(runsPage, pages).map((n) => (n === null ? '<span class="gap">…</span>' : `<button type="button" class="chip-btn" ${n === runsPage ? ' aria-current="page"' : ''} data-go="${n}" aria-label="Page ${n}">${n}</button>`)).join('')}
       ${step(wNext, runsPage + 1, runsPage < pages, 'Next page')}${step(wLast, pages, runsPage < pages, byTime ? 'Last page: the oldest runs' : 'Last page')}
       <span class="jump">Go to page <input type="number" min="1" max="${pages}" value="${runsPage}" aria-label="Page number, 1 to ${pages}"> of ${pages} <button type="button" class="chip-btn" data-jump>Go</button></span></div>`;
   const el = document.getElementById('v-runs');
@@ -1095,13 +1105,8 @@ function drawToasts() {
 
 /** Everything that shows a rate: redrawn on a units or theme change. */
 function drawAll() {
-  drawTaskbars(); drawIcon(); drawFlyouts(); drawMenus(); drawFigs(); drawPeak(); drawPeakLines(); drawLegs();
-  testGauge.rebuild(); dialGauge.rebuild(); setDial(); drawTest(); drawConn(); drawRuns(); drawDashTop(); drawToasts();
-}
-
-function setDial() {
-  const v = +document.getElementById('dial-range').value / 1000;
-  dialGauge.set(gFromFrac(v), false);
+  drawTaskbars(); drawIcon(); drawFlyouts(); drawMenus(); drawFigs(); drawPeak(); drawPeakLines();
+  testGauge.rebuild(); drawTest(); drawConn(); drawRuns(); drawDashTop(); drawToasts();
 }
 
 /** Once a second, as the meter samples. */
@@ -1113,7 +1118,7 @@ function tickLive() {
     spans[1].textContent = speedLong(live.up);
   });
   document.querySelectorAll('.tb-icon').forEach((c) => paintIcon(c, METER[meterState.tbTheme], true));
-  document.getElementById('hero-flyout').innerHTML = flyoutHtml(METER.dark);
+  drawHeroFlyout();
   drawIcon(); drawFlyouts(); drawDashTop();
 }
 
@@ -1159,7 +1164,6 @@ function menuAction(act) {
 }
 
 testGauge = makeGauge(document.getElementById('t-gauge'));
-dialGauge = makeGauge(document.getElementById('v-dial'));
 
 document.addEventListener('themechange', drawAll);
 
@@ -1179,7 +1183,6 @@ document.getElementById('cards-reload').addEventListener('click', () => {
   drawFigs(true);
   setTimeout(() => drawFigs(false), 900);
 });
-document.getElementById('dial-range').addEventListener('input', setDial);
 document.getElementById('t-go').addEventListener('click', () => (busy() ? stopTest() : startTest()));
 
 // Menus: a submenu row toggles its list; an action row does what it says.
