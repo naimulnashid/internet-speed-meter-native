@@ -216,7 +216,8 @@ const RUNS = (() => {
     const day = Math.floor((from + (i / 45) * (to - from)) / DAY_MS) * DAY_MS;
     const t = i === 45 ? to : day + (9 + rnd() * 13) * 3600000;
     const at = new Date(Math.floor(t / 60000) * 60000);
-    const profile = rnd() < 0.25 ? PROFILES[1] : PROFILES[0];
+    // The newest is the size the test starts on: its cards show that run.
+    const profile = rnd() < 0.25 || i === 45 ? PROFILES[1] : PROFILES[0];
     // A few that show what the table copes with: the oldest lines predate
     // loaded latency and loss, one used the retired "light" size and ran too
     // short to trust, one was single-connection, one was taken on a phone.
@@ -800,9 +801,11 @@ function drawLegs() {
 /* ------------------------------------------------------------------ Test page: the run (TestPage.cs, simulated) */
 
 const test = {
-  profile: PROFILES[1], parallel: true, server: SERVERS[0], phase: 'ready', result: null,
-  down: [], up: [], live: 0, moved: 0, target: 0, timer: 0, rnd: mulberry32(2026),
+  profile: PROFILES[1], parallel: true, server: SERVERS[0],
+  // The newest run in the table, so the cards are never a row of dashes.
+  phase: 'done', result: SAMPLE.run, down: SAMPLE.down, up: SAMPLE.up, live: 0, moved: 0, target: 0, timer: 0, rnd: mulberry32(2026),
 };
+test.last = SAMPLE;
 const PHASES = {
   ready: ['Ready', ' '],
   latency: ['Warming up', 'Timing small requests and counting lost pings.'],
@@ -953,14 +956,17 @@ function startTest() {
 
 function stopTest() {
   clearTimeout(test.timer);
-  test.down = []; test.up = []; test.live = 0;
-  enter('ready');
+  // Back to the last finished run, not to blank cards.
+  test.result = test.last.run; test.down = test.last.down; test.up = test.last.up;
+  test.live = 0;
+  enter('done');
 }
 
 function finishTest() {
   test.down = test.downAll; test.up = test.upAll;
   test.live = 0;
   const r = test.result;
+  test.last = { run: r, down: test.down, up: test.up };
   r.simulated = true;
   r.meterSaw = null;
   RUNS.unshift(r);
@@ -1197,9 +1203,3 @@ drawAll();
 setInterval(tickLive, 1000);
 // The taskbar clocks move on the minute; once a minute is close enough.
 setInterval(drawTaskbars, 60000);
-
-// The units switch sticks under the header; stuck, it wears the header's ground.
-const bar = document.getElementById('units-bar');
-const stick = () => bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 0.5);
-document.addEventListener('scroll', stick, { passive: true });
-stick();

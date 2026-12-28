@@ -60,15 +60,13 @@
 .seg-sm button { font-size: 13px; padding: 4px 11px; }
 
 h3.group { margin: 40px 0 16px; font-size: 1.6rem; font-weight: 650; letter-spacing: -0.02em; }
-.seg-bar + h3.group { margin-top: 18px; }
+.seg-bar + h3.group { margin-top: 26px; }
 .gallery { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1100px) { .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } .viz.wide { grid-column: 1 / -1; } }
 .viz { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px; box-shadow: var(--shadow); min-width: 0; position: relative; }
 .viz header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .viz header .seg:first-of-type, .viz header .mini-btn, .viz header input[type='range'] { margin-left: auto; }
 .viz header .seg + .seg { margin-left: 0; }
-/* A jump to a card clears the header and the stuck units switch. */
-.viz { scroll-margin-top: 48px; }
 .viz h3 { font-size: var(--fs-h2); font-weight: 600; }
 .where { font: var(--fs-caption) var(--font-mono); color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; }
 .viz > p { color: var(--text-dim); font-size: var(--fs-body); margin: 6px 0 16px; }
@@ -306,15 +304,3 @@ h3.group { margin: 40px 0 16px; font-size: 1.6rem; font-weight: 650; letter-spac
 .viz header .range { margin-left: auto; }
 
 .inline-icon { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; }
-
-/* The units switch stays under the header through the whole section, which is
-   most of the page; once stuck it is a second row of the header. */
-.seg-bar {
-  position: sticky; top: calc(var(--topbar-min-h) + 1px); z-index: 40;
-  margin: 0 calc(50% - 50vw) 14px; padding: 8px calc(50vw - 50%);
-  border-bottom: 1px solid transparent;
-}
-.seg-bar.stuck {
-  background: var(--topbar-bg); border-bottom-color: var(--page-line);
-  backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
-}
