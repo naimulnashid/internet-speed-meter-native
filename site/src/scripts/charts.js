@@ -1,39 +1,17 @@
 /*
-  The project site's only script. It runs in <head>, so the theme is set
-  before first paint, then draws everything once the DOM exists.
+  Everything live on the page: the hero's panel and taskbar, and the gallery
+  (components/Charts.astro).
 
   Every number is generated from a fixed seed: identical on every load, and
   nobody's connection. Formats, colours and rules follow the app's own
-  src/SpeedMeter.Core/View/Format.cs, Theme/Palette.cs, Meter/MeterPalette.cs,
-  Meter/PixelFont.cs, Charts/*.cs and Views/*.cs. The live readouts tick once
+  src/SpeedMeter.Core/View/Format.cs, Theme/OnyxPalette.cs, Meter/MeterPalette.cs,
+  Meter/PixelFont.cs, Charting/*.cs and Views/*.cs. The live readouts tick once
   a second from a random walk, as the meter samples once a second.
 */
 
-/* ------------------------------------------------------------------ theme */
-
-const THEME_KEY = 'ism-site-theme';
-
-function systemTheme() {
-  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-}
-
-function storedTheme() {
-  try {
-    const t = localStorage.getItem(THEME_KEY);
-    return t === 'light' || t === 'dark' ? t : null;
-  } catch { return null; }
-}
-
-function applyTheme(t) {
-  document.documentElement.dataset.theme = t;
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', t === 'light' ? '#e6e6ea' : '#000000');
-}
-
-applyTheme(storedTheme() ?? systemTheme());
-
-const isLight = () => document.documentElement.dataset.theme === 'light';
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/* The theme is ThemeToggle.astro's: the visitor's choice, or the system's. */
+const systemLight = window.matchMedia('(prefers-color-scheme: light)');
+const isLight = () => (document.documentElement.dataset.theme ?? (systemLight.matches ? 'light' : 'dark')) === 'light';
 
 /* ------------------------------------------------------------------ format (Format.cs) */
 
@@ -44,7 +22,6 @@ const BYTE_SHORT = ['B', 'K', 'M', 'G', 'T'];
 const BIT_SHORT = ['b', 'K', 'M', 'G', 'T'];
 const VOLUME = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function scale(value, step, n) {
   let i = 0, s = value;
@@ -102,7 +79,11 @@ const pad2 = (n) => String(n).padStart(2, '0');
 /** The app's stamps: "8 Oct, 10:02". Dates here are built in UTC and shown as local. */
 const stamp = (d) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
 const dayShort = (d) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
-const dayLong = (d) => `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+/** "2026-10-08": a date in a table, or "since" under a figure. */
+const dayIso = (d) => `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+const stampIso = (d) => `${dayIso(d)} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+/** "Thursday, 8 October 2026": a tooltip's heading. */
+const dayLong = (d) => d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }) + `, ${d.getUTCDate()} ${d.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })} ${d.getUTCFullYear()}`;
 const count = (n) => Math.round(n).toLocaleString('en-US');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** C#'s Math.Round: halves go to the even neighbour. */
@@ -565,7 +546,7 @@ function drawFigs(skeleton = false) {
     figHtml('All-time peak up', r.bestUp.bps, [when(r.bestUp)], up, '2.3rem'),
     ...r.sustained.map((s) => figHtml(`Best sustained ${s.label}`, s.bps, [stamp(s.at)], down, '2rem')),
     `<div class="fig"><div class="stat-label">On record</div><div class="v"><b style="font-size:2rem">${count(r.days)}</b><small>days</small></div>
-      <div class="w">since ${dayLong(r.first)}</div><div class="w faint">recorded at the adapter once a second</div></div>`,
+      <div class="w">since ${dayIso(r.first)}</div></div>`,
   ].join('');
   // Each peak goes to the chart it is the top of.
   el.querySelectorAll('.fig').forEach((f, i) => {
@@ -578,6 +559,11 @@ function drawFigs(skeleton = false) {
   });
   el.querySelectorAll('.fig').forEach((f, i) => { f.style.animationDelay = `${(i % 4) * 60 + Math.floor(i / 4) * 60}ms`; });
 }
+
+/** A day in either daily peak chart: its peaks, what moved, how long the meter ran. */
+const dayTip = (s) => tipRow('var(--down)', '↓ Peak', rate(s.down.bps)) + tipRow('var(--up)', '↑ Peak', rate(s.up.bps))
+  + tipRow('transparent', '↓ Moved', bytes(s.downBytes)) + tipRow('transparent', '↑ Moved', bytes(s.upBytes))
+  + `<small class="tip-note">Recorded ${duration(s.seconds)}</small>`;
 
 /* ------------------------------------------------------------------ Speed page: daily peak (DailyPeakChart.cs) */
 
@@ -622,9 +608,7 @@ function drawPeak() {
     wash.setAttribute('x', L + i * band); wash.setAttribute('width', band); wash.setAttribute('visibility', 'visible');
     const d = days[i], s = d.stats;
     showTip(`<b>${dayLong(d.day)}</b>` + (s
-      ? tipRow('var(--down)', 'Peak down', rate(s.down.bps)) + tipRow('var(--up)', 'Peak up', rate(s.up.bps))
-        + `<small style="margin-top:6px">Moved ${bytes(s.downBytes)} down · ${bytes(s.upBytes)} up</small><small>Recorded ${duration(s.seconds)}</small>`
-      : 'Nothing recorded'), e.clientX, e.clientY);
+      ? dayTip(s) : 'Not recorded'), e.clientX, e.clientY);
   });
   svg.addEventListener('pointerleave', () => { wash.setAttribute('visibility', 'hidden'); hideTip(); });
 }
@@ -641,8 +625,9 @@ function drawPeakLines() {
   const line = (dir, color) => {
     // Straight across a time with no recording, never down to zero.
     const at = pts.map((p, i) => (p.stats ? [x(i), y(p.stats[dir].bps)] : null)).filter(Boolean);
-    const d = at.map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${b.toFixed(1)}`).join('');
-    return `<path d="${d}L${at[at.length - 1][0].toFixed(1)},${pb}L${at[0][0].toFixed(1)},${pb}Z" fill="${color}" opacity="0.14"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+    const d = curve(at);
+    return `<defs><linearGradient id="peak-${dir}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="0.28"/><stop offset="1" stop-color="${color}" stop-opacity="0.02"/></linearGradient></defs>`
+      + `<path d="${d}L${at[at.length - 1][0].toFixed(1)},${pb}L${at[0][0].toFixed(1)},${pb}Z" fill="url(#peak-${dir})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
   };
   const every = Math.max(1, Math.ceil(pts.length / 13));
   const labels = pts.map((p, i) => ((pts.length - 1 - i) % every ? '' : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${dayShort(p.day)}</text>`)).join('');
@@ -657,9 +642,7 @@ function drawPeakLines() {
     cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i)); cursor.setAttribute('visibility', 'visible');
     const { day, stats: s } = pts[i];
     showTip(`<b>${dayLong(day)}</b>` + (s
-      ? tipRow('var(--down)', 'Peak down', rate(s.down.bps)) + tipRow('var(--up)', 'Peak up', rate(s.up.bps))
-        + `<small style="margin-top:6px">Moved ${bytes(s.downBytes)} down · ${bytes(s.upBytes)} up</small><small>Recorded ${duration(s.seconds)}</small>`
-      : 'Not recorded'), e.clientX, e.clientY);
+      ? dayTip(s) : 'Not recorded'), e.clientX, e.clientY);
   });
   svg.addEventListener('pointerleave', () => { cursor.setAttribute('visibility', 'hidden'); hideTip(); });
 }
@@ -784,7 +767,7 @@ function drawLeg(el, points, isUp, average, span) {
     const near = points.reduce((a, p) => (Math.abs(p[0] - t) < Math.abs(a[0] - t) ? p : a), points[0]);
     cur.setAttribute('x1', g.x(near[0])); cur.setAttribute('x2', g.x(near[0])); cur.setAttribute('visibility', 'visible');
     dot.setAttribute('cx', g.x(near[0])); dot.setAttribute('cy', g.y(near[1])); dot.setAttribute('visibility', 'visible');
-    showTip(`<b>${near[0].toFixed(1)}s</b>${tipRow(isUp ? 'var(--up)' : 'var(--down)', isUp ? 'Upload' : 'Download', rate(near[1]))}`, e.clientX, e.clientY);
+    showTip(`<b>${near[0].toFixed(1)}s</b>${tipRow(isUp ? 'var(--up)' : 'var(--down)', isUp ? '↑ Upload' : '↓ Download', rate(near[1]))}`, e.clientX, e.clientY);
   });
   svg.addEventListener('pointerleave', () => { cur.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); hideTip(); });
 }
@@ -1039,7 +1022,7 @@ function drawRuns(fresh = false) {
     const saw = r.device ? '<td class="num dim" data-tip="Run on another device; the meter only sees this PC">-</td>'
       : r.simulated ? '<td class="num dim" data-tip="Simulated on this page, so there was nothing for a meter to see. In the app: a dash until every minute the run touched is written.">-</td>'
         : `<td class="num dim">${lastRecorded - r.at > 14 * DAY_MS ? '≤ ' : ''}${rate(r.meterSaw)}</td>`;
-    return `<tr${fresh && i === 0 && runsPage === 1 ? ' class="fresh"' : ''}><td class="mono">${stamp(r.at)}</td><td class="dim">${esc(r.server)}</td><td class="dim">${esc(size)}</td>
+    return `<tr${fresh && i === 0 && runsPage === 1 ? ' class="fresh"' : ''}><td class="mono">${stampIso(r.at)}</td><td class="dim">${esc(r.server)}</td><td class="dim">${esc(size)}</td>
       <td class="num down">${rate(r.downBps)}</td><td class="num up">${rate(r.upBps)}</td><td class="num dim">${lat}</td>${loss}${ran}${saw}<td class="num dim">${bytes(r.downBytes + r.upBytes)}</td></tr>`;
   }).join('');
   const info = (t) => `<span class="info" data-tip="${esc(t)}">i</span>`;
@@ -1049,8 +1032,8 @@ function drawRuns(fresh = false) {
     return `<th${cls ? ` class="${cls}"` : ''}${on ? ` aria-sort="${runsAsc ? 'ascending' : 'descending'}"` : ''}><button type="button" class="sort" data-sort="${by}">${label}${on ? (runsAsc ? ' ↑' : ' ↓') : ''}</button>${tip && info(tip)}</th>`;
   };
   const byTime = runsSort === 'when' && !runsAsc;
-  const [wFirst, wPrev, wNext, wLast] = byTime ? ['Newest', '← Newer', 'Older →', 'Oldest'] : ['First', '← Prev', 'Next →', 'Last'];
-  const pager = pages <= 1 ? '' : `<div class="pager">${step(wFirst, 1, runsPage > 1, byTime ? 'First page: the newest runs' : 'First page')}${step(wPrev, runsPage - 1, runsPage > 1, 'Previous page')}
+  const [wFirst, wPrev, wNext, wLast] = byTime ? ['Newest', 'Newer', 'Older', 'Oldest'] : ['First', 'Prev', 'Next', 'Last'];
+  const pager = pages <= 1 ? '' : `<div class="pager"><span class="showing">Showing ${(runsPage - 1) * PAGE_SIZE + 1}-${Math.min(runsPage * PAGE_SIZE, RUNS.length)} of ${count(RUNS.length)} runs</span>${step(wFirst, 1, runsPage > 1, byTime ? 'First page: the newest runs' : 'First page')}${step(wPrev, runsPage - 1, runsPage > 1, 'Previous page')}
       ${pageItems(runsPage, pages).map((n) => (n === null ? '<span class="gap">…</span>' : `<button type="button" class="chip-btn" role="radio" aria-checked="${n === runsPage}" data-go="${n}" aria-label="Page ${n}">${n}</button>`)).join('')}
       ${step(wNext, runsPage + 1, runsPage < pages, 'Next page')}${step(wLast, pages, runsPage < pages, byTime ? 'Last page: the oldest runs' : 'Last page')}
       <span class="jump">Go to page <input type="number" min="1" max="${pages}" value="${runsPage}" aria-label="Page number, 1 to ${pages}"> of ${pages} <button type="button" class="chip-btn" data-jump>Go</button></span></div>`;
@@ -1058,10 +1041,7 @@ function drawRuns(fresh = false) {
   el.innerHTML = `<div class="table-wrap"><table><thead><tr>${th('when', 'When')}${th('server', 'Server')}${th('size', 'Size')}${th('down', 'Download', 'num')}${th('up', 'Upload', 'num')}
       ${th('latency', 'Latency', 'num', '<b>Latency</b>Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.')}
       ${th('loss', 'Loss', 'num')}${th('ran', 'Took', 'num')}
-      ${th('saw', 'Meter saw', 'num', '<b>Meter saw</b>The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.')}${th('spent', 'Data', 'num')}</tr></thead><tbody>${body}</tbody></table></div>${pager}
-    <div class="note">Results are kept in <code>speedtests.jsonl</code> beside the history, one line per run, and survive anything that keeps the history.</div>`;
-  const first = (runsPage - 1) * PAGE_SIZE + 1, last = Math.min(runsPage * PAGE_SIZE, RUNS.length);
-  document.getElementById('v-runs-count').textContent = `${first}–${last} of ${count(RUNS.length)}`;
+      ${th('saw', 'Meter saw', 'num', '<b>Meter saw</b>The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.')}${th('spent', 'Data', 'num')}</tr></thead><tbody>${body}</tbody></table></div>${pager}`;
   el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { runsPage = +b.dataset.go; drawRuns(); }));
   el.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => {
     const by = b.dataset.sort;
@@ -1084,18 +1064,22 @@ function drawConn() {
   document.getElementById('v-conn').innerHTML = `
     <div><div class="stat-label">Your network</div><div class="v">Example Broadband</div><div class="f">AS64500 · Springfield, Example Region</div></div>
     <div><div class="stat-label">Public address</div><div class="v mono">203.0.113.24</div><div class="f">as seen from outside your router</div></div>
-    <div><div class="stat-label">Serving datacentre</div><div class="v">Example City (EXA)</div><div class="f">Example Region · over HTTP/1.1</div></div>
-    <div class="conn-foot">For the nearest server, the datacentre is whichever one Cloudflare routes you to. A test against another server names that one here instead.</div>`;
+    <div><div class="stat-label">Serving datacentre</div><div class="v">Example City (EXA)</div><div class="f">Example Region · over HTTP/1.1</div></div>`;
 }
+
+const ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg>';
+const ICON_MOON = '<svg viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>';
+const ICON_GEAR = '<svg viewBox="0 0 24 24"><path d="M9.7 4.1a2.3 2.3 0 0 1 4.6 0 2.3 2.3 0 0 0 3.3 1.9 2.3 2.3 0 0 1 2.3 4 2.3 2.3 0 0 0 0 3.9 2.3 2.3 0 0 1-2.3 4 2.3 2.3 0 0 0-3.3 1.9 2.3 2.3 0 0 1-4.6 0 2.3 2.3 0 0 0-3.3-1.9 2.3 2.3 0 0 1-2.3-4 2.3 2.3 0 0 0 0-3.9 2.3 2.3 0 0 1 2.3-4 2.3 2.3 0 0 0 3.3-1.9"/><circle cx="12" cy="12" r="3"/></svg>';
+const ICON_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg>';
 
 function drawDashTop() {
   document.getElementById('v-dashtop').innerHTML = `<span class="tab on">Speed</span><span class="tab">Test</span>
-    <span class="src">Wi-Fi</span><span class="d">↓ ${speedLong(live.down)}</span><span class="u">↑ ${speedLong(live.up)}</span><span class="rule"></span><span class="gear" aria-hidden="true">${isLight() ? '☾' : '☀'}</span><span class="gear" aria-hidden="true">⚙</span>`;
+    <span class="src">Wi-Fi</span><span class="d">↓ ${speedLong(live.down)}</span><span class="u">↑ ${speedLong(live.up)}</span><span class="rule"></span><span class="gear" aria-hidden="true">${isLight() ? ICON_MOON : ICON_SUN}</span><span class="gear" aria-hidden="true">${ICON_GEAR}</span>`;
 }
 
 function drawToasts() {
   const r = RUNS.find((x) => !x.simulated) ?? RUNS[0];
-  const toast = (title, text, warn) => `<div class="toast${warn ? ' warn' : ''}"><div class="app"><img src="favicon.svg" alt="">Internet Speed Meter</div><b>${esc(title)}</b><span>${esc(text)}</span></div>`;
+  const toast = (title, text, warn) => `<div class="toast${warn ? ' warn' : ''}"><div class="app"><img src="/favicon.svg" alt="">Internet Speed Meter</div><b>${warn ? ICON_WARN : ''}${esc(title)}</b><span>${esc(text)}</span></div>`;
   document.getElementById('v-toasts').innerHTML = [
     toast('Speed test finished', `↓ ${rate(r.downBps)}   ↑ ${rate(r.upBps)}   ${r.latency.toFixed(0)} ms`),
     toast('Speed history is not being recorded', 'The history folder is not reachable. Details are in error.log beside settings.ini.', true),
@@ -1139,20 +1123,6 @@ function wireTooltip() {
   document.addEventListener('scroll', hideTip, { passive: true });
 }
 
-/** Snapshot.ps1 writes the Speed and Test pages dark and `-light`; the panel shows both taskbars in one. */
-function shotSrc(btn) {
-  return `screenshots/${btn.dataset.shot}${btn.dataset.themed === '1' && isLight() ? '-light' : ''}.webp`;
-}
-function selectShot(btn) {
-  document.querySelectorAll('.tabs [role="tab"]').forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
-  const img = document.getElementById('shot-img');
-  img.src = shotSrc(btn);
-  img.alt = btn.dataset.cap;
-  const scroller = document.querySelector('.shot-scroll');
-  scroller.classList.toggle('fit', btn.dataset.themed === '0');
-  scroller.scrollTop = 0;
-}
-
 function pickRadio(group, btn) {
   group.querySelectorAll('[role="radio"]').forEach((x) => x.setAttribute('aria-checked', String(x === btn)));
 }
@@ -1163,17 +1133,10 @@ function setUnits(u) {
   drawAll();
 }
 
+/** The settings menu's Theme rows press the page's own switch, so both agree. */
 function setTheme(t) {
-  if (t === 'system') { try { localStorage.removeItem(THEME_KEY); } catch { /* still switches */ } applyTheme(systemTheme()); }
-  else { applyTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch { /* private window: still switches */ } }
-  drawAll();
-  const tab = document.querySelector('.tabs [aria-selected="true"]');
-  if (tab) document.getElementById('shot-img').src = shotSrc(tab);
-  heroShot();
-}
-
-function heroShot() {
-  document.getElementById('hero-shot').src = `screenshots/speed${isLight() ? '-light' : ''}.webp`;
+  const want = t === 'system' ? (systemLight.matches ? 'light' : 'dark') : t;
+  if ((want === 'light') !== isLight()) document.querySelector('[data-theme-toggle]').click();
 }
 
 function menuAction(act) {
@@ -1189,58 +1152,54 @@ function menuAction(act) {
   drawTaskbars(); drawIcon(); drawFlyouts(); drawMenus();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  testGauge = makeGauge(document.getElementById('t-gauge'));
-  dialGauge = makeGauge(document.getElementById('v-dial'));
+testGauge = makeGauge(document.getElementById('t-gauge'));
+dialGauge = makeGauge(document.getElementById('v-dial'));
 
-  document.getElementById('theme-btn').addEventListener('click', () => setTheme(isLight() ? 'dark' : 'light'));
-  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
-    if (!storedTheme()) setTheme('system');
-  });
+document.addEventListener('themechange', drawAll);
 
-  const tabs = document.querySelectorAll('.tabs [role="tab"]');
-  tabs.forEach((b) => b.addEventListener('click', () => selectShot(b)));
-  selectShot(tabs[0]);
-  heroShot();
+document.querySelectorAll('#units [role="radio"]').forEach((b) => b.addEventListener('click', () => setUnits(b.dataset.units)));
+const seg = (id, fn) => {
+  const g = document.getElementById(id);
+  g.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { pickRadio(g, b); fn(b); }));
+};
+seg('tb-theme', (b) => { meterState.tbTheme = b.dataset.v; drawTaskbars(); });
+seg('tb-side', (b) => { meterState.side = b.dataset.v; drawTaskbars(); drawMenus(); });
+seg('ico-layout', (b) => { meterState.layout = b.dataset.v; drawIcon(); drawTaskbars(); drawMenus(); });
+document.getElementById('peak-range').addEventListener('change', (e) => { peakRange = +e.target.value; drawPeak(); });
+document.getElementById('ico-unit').addEventListener('change', (e) => { meterState.unitLetters = e.target.checked; drawIcon(); drawTaskbars(); drawMenus(); });
+document.getElementById('ico-uptop').addEventListener('change', (e) => { meterState.upTop = e.target.checked; drawIcon(); drawTaskbars(); drawMenus(); });
 
-  document.querySelectorAll('#units [role="radio"]').forEach((b) => b.addEventListener('click', () => setUnits(b.dataset.units)));
-  const seg = (id, fn) => {
-    const g = document.getElementById(id);
-    g.querySelectorAll('[role="radio"]').forEach((b) => b.addEventListener('click', () => { pickRadio(g, b); fn(b); }));
-  };
-  seg('tb-theme', (b) => { meterState.tbTheme = b.dataset.v; drawTaskbars(); });
-  seg('tb-side', (b) => { meterState.side = b.dataset.v; drawTaskbars(); drawMenus(); });
-  seg('ico-layout', (b) => { meterState.layout = b.dataset.v; drawIcon(); drawTaskbars(); drawMenus(); });
-  seg('peak-range', (b) => { peakRange = +b.dataset.range; drawPeak(); });
-  document.getElementById('ico-unit').addEventListener('change', (e) => { meterState.unitLetters = e.target.checked; drawIcon(); drawTaskbars(); drawMenus(); });
-  document.getElementById('ico-uptop').addEventListener('change', (e) => { meterState.upTop = e.target.checked; drawIcon(); drawTaskbars(); drawMenus(); });
-
-  document.getElementById('cards-reload').addEventListener('click', () => {
-    drawFigs(true);
-    setTimeout(() => drawFigs(false), 900);
-  });
-  document.getElementById('dial-range').addEventListener('input', setDial);
-  document.getElementById('t-go').addEventListener('click', () => (busy() ? stopTest() : startTest()));
-
-  // Menus: a submenu row toggles its list; an action row does what it says.
-  document.addEventListener('click', (e) => {
-    const sub = e.target.closest('[data-sub]');
-    if (sub) {
-      const id = sub.dataset.sub;
-      if (menuOpen.has(id)) menuOpen.delete(id); else menuOpen.add(id);
-      drawMenus();
-      return;
-    }
-    const act = e.target.closest('[data-act]');
-    if (act) menuAction(act.dataset.act);
-  });
-  document.addEventListener('keydown', (e) => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-sub]')) { e.preventDefault(); e.target.click(); }
-  });
-
-  wireTooltip();
-  drawAll();
-  setInterval(tickLive, 1000);
-  // The taskbar clocks move on the minute; once a minute is close enough.
-  setInterval(drawTaskbars, 60000);
+document.getElementById('cards-reload').addEventListener('click', () => {
+  drawFigs(true);
+  setTimeout(() => drawFigs(false), 900);
 });
+document.getElementById('dial-range').addEventListener('input', setDial);
+document.getElementById('t-go').addEventListener('click', () => (busy() ? stopTest() : startTest()));
+
+// Menus: a submenu row toggles its list; an action row does what it says.
+document.addEventListener('click', (e) => {
+  const sub = e.target.closest('[data-sub]');
+  if (sub) {
+    const id = sub.dataset.sub;
+    if (menuOpen.has(id)) menuOpen.delete(id); else menuOpen.add(id);
+    drawMenus();
+    return;
+  }
+  const act = e.target.closest('[data-act]');
+  if (act) menuAction(act.dataset.act);
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-sub]')) { e.preventDefault(); e.target.click(); }
+});
+
+wireTooltip();
+drawAll();
+setInterval(tickLive, 1000);
+// The taskbar clocks move on the minute; once a minute is close enough.
+setInterval(drawTaskbars, 60000);
+
+// The units switch sticks under the header; stuck, it wears the header's ground.
+const bar = document.getElementById('units-bar');
+const stick = () => bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 0.5);
+document.addEventListener('scroll', stick, { passive: true });
+stick();

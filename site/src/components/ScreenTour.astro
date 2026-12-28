@@ -1,0 +1,46 @@
+---
+/**
+ * The screenshot tour. NOT ON THE PAGE since 2026-10-15, pending the owner's
+ * review: kept so it can come back, not to be deleted or added unasked. To
+ * bring it back, render it in pages/index.astro and link #screens in Header.
+ */
+import Icon from './Icon.astro';
+import Shot from './Shot.astro';
+import { Image } from 'astro:assets';
+import { screenshot, screenshotFile } from '../lib/screenshots';
+
+const pages = [
+  { id: 'speed', label: 'Speed', alt: "The Speed page: today's and all-time peaks each way, the best sustained 10 s, 1 min and 5 min averages, how many days are on record, and the daily peak charts" },
+  { id: 'test', label: 'Test', alt: 'The Test page: the server, size and connections above the dial, download and upload beside it, latency, jitter and packet loss, the connection, and every previous run' },
+];
+const widths = [960, 1280, 1600, 2560];
+const sizes = '(min-width: 1480px) 1400px, 94vw';
+---
+
+<section class="section" id="screens" aria-labelledby="screens-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="screens-title">Every page, top to bottom.</h2>
+      <p class="lead"><Icon name="pointer" class="inline-icon" /> Open one to see it. Every number is invented.</p>
+    </div>
+    {pages.map((page, i) => (
+      <details name="screens" open={i === 0}>
+        <summary>{page.label}</summary>
+        <Shot class="frame" shot={screenshot(page.id)} alt={page.alt} widths={widths} sizes={sizes} />
+      </details>
+    ))}
+    <details name="screens">
+      <summary>Details panel</summary>
+      <Image class="frame" src={screenshotFile('flyout')} alt="The details panel a click on the taskbar numbers opens, on a dark and on a light taskbar" />
+    </details>
+  </div>
+</section>
+
+<style>
+  summary {
+    padding: 14px 0;
+    font-size: var(--fs-h2);
+    font-weight: 600;
+    cursor: pointer;
+  }
+</style>

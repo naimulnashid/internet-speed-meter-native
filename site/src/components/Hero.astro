@@ -1,0 +1,158 @@
+---
+import Icon from './Icon.astro';
+import Shot from './Shot.astro';
+import { screenshot } from '../lib/screenshots';
+import { LINKS } from '../lib/site';
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="container">
+    <div class="hero-copy rise">
+      <h1 id="hero-title"><span class="line">Your connection's speed on the taskbar,</span> <span class="line accent">and every second of it on record.</span></h1>
+      <p class="hero-lead">
+        A native Windows app: live speed beside the clock, a permanent history, and a speed test checked against it.
+      </p>
+      <div class="buttons">
+        <a class="button button-primary" href={LINKS.download}>
+          <Icon name="download" />
+          Download for Windows
+        </a>
+        <a class="button button-secondary" href={LINKS.repo}>
+          <Icon name="github" />
+          View on GitHub
+        </a>
+      </div>
+      <ul class="hero-facts" aria-label="At a glance">
+        <li><Icon name="check" /> Free, MIT license</li>
+        <li><Icon name="check" /> No account, no telemetry</li>
+        <li><Icon name="check" /> Windows 10 2004+ · x64</li>
+      </ul>
+    </div>
+
+    <!-- The desktop: the dashboard, with the live details panel and taskbar
+         readout in front of it, drawn by scripts/charts.js. -->
+    <figure class="hero-desk rise" style="animation-delay: 80ms">
+      <Shot
+        class="frame"
+        shot={screenshot('speed')}
+        alt="The dashboard's Speed page: today's and all-time peaks, the best sustained averages, and the daily peak chart"
+        widths={[640, 960, 1280, 1600, 1920, 2560]}
+        sizes="(min-width: 1480px) 1230px, calc(88vw - 70px)"
+        crop={16 / 9}
+        eager
+      />
+      <div class="hero-front" aria-hidden="true">
+        <div class="flyout fl-dark" id="hero-flyout"></div>
+        <div class="tb tb-dark" id="hero-taskbar"></div>
+      </div>
+      <figcaption>The numbers on the taskbar, the panel a click opens, and the dashboard. Every number is invented.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding-top: clamp(28px, 2.6vw, 44px);
+    padding-bottom: clamp(36px, 3.4vw, 56px);
+    background:
+      radial-gradient(900px 560px at 4% -12%, var(--accent-glow), transparent 70%),
+      radial-gradient(760px 560px at 100% 58%, color-mix(in srgb, var(--up) 16%, transparent), transparent 70%);
+  }
+
+  /* Two lines on wide screens, one phrase each; narrow ones wrap within them. */
+  h1 {
+    font-size: clamp(2.3rem, 5.2vw, 4.4rem);
+    font-weight: 680;
+    letter-spacing: -0.045em;
+    line-height: 1.04;
+  }
+
+  h1 .line {
+    display: block;
+  }
+
+  h1 .accent {
+    color: var(--accent-bright);
+  }
+
+  .hero-lead {
+    margin-top: 22px;
+    color: var(--text-dim);
+    font-size: var(--fs-h2);
+    line-height: 1.5;
+  }
+
+  .buttons {
+    margin-top: 30px;
+  }
+
+  .hero-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 22px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+    font-size: var(--fs-small);
+    font-weight: 500;
+  }
+
+  .hero-facts li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .hero-facts :global(svg) {
+    width: 16px;
+    height: 16px;
+    color: var(--accent-bright);
+  }
+
+  .hero-desk {
+    position: relative;
+    margin-top: clamp(28px, 2.6vw, 44px);
+  }
+
+  .hero-desk :global(.frame) {
+    width: 88%;
+    margin-left: auto;
+  }
+
+  /* The panel stands on the taskbar, over the window's lower left corner. */
+  .hero-front {
+    position: relative;
+    margin-top: -300px;
+  }
+
+  .hero-front .flyout {
+    margin: 0 0 10px 14px;
+  }
+
+  .hero-front .tb {
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-pop);
+  }
+
+  figcaption {
+    margin-top: 16px;
+    color: var(--text-faint);
+    font-size: var(--fs-small);
+  }
+
+  @media (max-width: 760px) {
+    .hero-desk :global(.frame) {
+      width: 100%;
+    }
+
+    .hero-front {
+      margin-top: 14px;
+    }
+
+    .hero-front .flyout {
+      display: none;
+    }
+  }
+</style>

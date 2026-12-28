@@ -1,0 +1,46 @@
+---
+import Icon, { type IconName } from './Icon.astro';
+
+const tiles: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'cloudOff', title: 'No account', text: 'No sign-in, no telemetry and no update checks.' },
+  { icon: 'fileSearch', title: 'Speeds, not sites', text: 'It counts bytes at the adapter. Never which sites or apps they were for.' },
+  { icon: 'gauge', title: 'Only the test talks', text: 'A speed test you start moves the amount it says, to and from the server you chose. The first also asks Cloudflare who your provider is.' },
+  { icon: 'shield', title: 'No administrator', text: 'It installs and runs as you, with nothing elevated.' },
+];
+---
+
+<section class="section" id="privacy" aria-labelledby="privacy-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="privacy-title">Your history stays on your PC.</h2>
+      <p class="lead">Nothing leaves it but a speed test you start. The history is not encrypted: whoever can open its folder can read it.</p>
+    </div>
+    <ul class="grid tiles">
+      {
+        tiles.map((t) => (
+          <li class="card">
+            <span class="icon-tile"><Icon name={t.icon} /></span>
+            <h3>{t.title}</h3>
+            <p class="muted">{t.text}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  .tiles {
+    --col-min: 220px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tiles h3 {
+    margin-bottom: 4px;
+  }
+
+  .tiles p {
+    font-size: var(--fs-body);
+  }
+</style>

@@ -1,0 +1,227 @@
+---
+import Icon from './Icon.astro';
+
+const lanes = [
+  {
+    name: 'The meter',
+    when: 'runs all day',
+    items: [
+      'Meters the busiest adapter, all of them together, or the one you pick.',
+      'Leaves out filter layers that mirror an adapter, so no byte is counted twice.',
+      'A pause over 3 seconds, such as sleep, is written as a gap, never as a burst.',
+      'Two meters never record at once: a second one hands over or is refused.',
+    ],
+  },
+  {
+    name: 'The dashboard',
+    when: 'only while its window is open',
+    items: [
+      'Files every record under your own local day, not UTC\'s.',
+      'Finds the best unbroken averages in the raw seconds, kept 14 days by default.',
+      'Refreshes itself each time the meter writes a minute.',
+      'A speed test carries on if you leave the page, and finishes if you close the window.',
+    ],
+  },
+];
+
+const files = [
+  ['history/YYYY-MM.bin', '40 bytes a minute', 'Bytes and the fastest second each way, active seconds, adapter and flags. Kept forever.'],
+  ['raw/YYYY-MM-DD.bin', '16 bytes a second', 'Every single second, for as long as you choose.'],
+  ['speedtests.jsonl', 'a line per run', 'Every speed test, with its server and what it measured.'],
+  ['adapters.tsv', 'a line per adapter', 'The name behind each adapter number.'],
+  ['settings.ini', 'key=value', 'Units, adapter, folders and the rest, in plain text.'],
+];
+---
+
+<section class="section" id="how" aria-labelledby="how-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="how-title">One app, two processes.</h2>
+      <p class="lead">The part that runs all day is small, and never loads the window's framework.</p>
+    </div>
+
+    <ol class="flow" aria-label="The data path">
+      <li class="glow node">
+        <span class="node-title"><Icon name="cable" /> Sample</span>
+        <span class="muted">Reads the adapter's own byte counters, once a second.</span>
+      </li>
+      <li class="glow node">
+        <span class="node-title"><Icon name="gauge" /> Show</span>
+        <span class="muted">Paints the taskbar text, the tray icon and the details panel.</span>
+      </li>
+      <li class="glow node">
+        <span class="node-title"><Icon name="database" /> Record</span>
+        <span class="muted">Adds the second to a day file, and each minute to a month file.</span>
+      </li>
+      <li class="glow node app">
+        <span class="node-title"><Icon name="appWindow" /> The dashboard</span>
+        <span class="muted">Reads those files for its charts, and runs the speed test.</span>
+      </li>
+    </ol>
+
+    <div class="traps">
+      {
+        lanes.map((lane) => (
+          <article class="card trap">
+            <h3>{lane.name} <span class="when">{lane.when}</span></h3>
+            <ul>{lane.items.map((item) => <li><Icon name="check" />{item}</li>)}</ul>
+          </article>
+        ))
+      }
+    </div>
+
+    <article class="card disk">
+      <h3>The history on disk</h3>
+      <p class="muted">Plain files, documented field by field in the README.</p>
+      <table>
+        <thead class="visually-hidden"><tr><th>File</th><th>Record</th><th>Holds</th></tr></thead>
+        <tbody>
+          {files.map(([file, size, holds]) => <tr><td><code>{file}</code></td><td class="size">{size}</td><td class="muted">{holds}</td></tr>)}
+        </tbody>
+      </table>
+    </article>
+  </div>
+</section>
+
+<style>
+  .flow {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .node {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 18px 20px;
+    font-size: var(--fs-body);
+  }
+
+  .node-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+  }
+
+  .node-title :global(svg) {
+    width: 20px;
+    height: 20px;
+    color: var(--accent-bright);
+  }
+
+  .app {
+    border-color: var(--accent);
+  }
+
+  /* The arrow to the next step: down on phones, right on wide screens. */
+  .node:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -12px;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid var(--text-faint);
+    border-bottom: 2px solid var(--text-faint);
+    transform: translateX(-50%) rotate(45deg);
+  }
+
+  @media (min-width: 900px) {
+    .flow {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 28px;
+    }
+
+    .node:not(:last-child)::after {
+      left: auto;
+      right: -20px;
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%) rotate(-45deg);
+    }
+  }
+
+  .traps {
+    display: grid;
+    gap: var(--gap-grid);
+    margin-top: 28px;
+  }
+
+  @media (min-width: 900px) {
+    .traps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .trap {
+    border-top: 3px solid var(--accent);
+  }
+
+  .trap h3 {
+    margin-bottom: 14px;
+  }
+
+  .trap ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+    font-size: var(--fs-body);
+  }
+
+  .trap li {
+    display: flex;
+    gap: 10px;
+  }
+
+  .trap li :global(svg) {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    margin-top: 3px;
+    color: var(--accent-bright);
+  }
+
+  .when {
+    margin-left: 6px;
+    color: var(--text-faint);
+    font-size: var(--fs-small);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .disk {
+    margin-top: var(--gap-grid);
+  }
+
+  .disk table {
+    width: 100%;
+    margin-top: 12px;
+    border-collapse: collapse;
+    font-size: var(--fs-body);
+  }
+
+  .disk td {
+    padding: 11px 24px 11px 0;
+    border-top: 1px solid var(--border);
+    vertical-align: baseline;
+  }
+
+  .disk td:first-child,
+  .disk .size {
+    white-space: nowrap;
+  }
+
+  .disk td:last-child {
+    width: 100%;
+    padding-right: 0;
+  }
+</style>

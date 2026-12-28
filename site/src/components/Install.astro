@@ -1,0 +1,234 @@
+---
+import Icon from './Icon.astro';
+import { LINKS } from '../lib/site';
+
+// The command is the README's, whole: it runs whatever the PC's script policy is.
+const steps: { title: string; text: string; command?: string }[] = [
+  { title: 'Download and extract', text: 'Get <code>InternetSpeedMeter-&lt;version&gt;-win-x64.zip</code> from the latest release. Everything it needs is inside.' },
+  { title: 'Run the installer script', text: 'In that folder. The build is not signed, so Windows may ask before running it.', command: 'powershell -ExecutionPolicy Bypass -File .\\Install.ps1' },
+  { title: 'Say where to keep the history', text: 'It asks once, and suggests a drive other than the Windows one, so the history survives a reset.' },
+  { title: 'Look at the taskbar', text: 'The numbers are there, now and at every start. Click them for details, double-click for the dashboard.' },
+];
+
+const needs = [
+  'Windows 10 (2004 or later) or 11, x64',
+  'About 210 MB of disk: it carries its own .NET',
+  'No administrator rights',
+  'A second drive, if the history should survive a Windows reset',
+];
+---
+
+<section class="section" id="install" aria-labelledby="install-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="install-title">Four steps, no administrator.</h2>
+      <p class="lead">The README covers building from source, uninstalling, and moving the history.</p>
+    </div>
+    <div class="install">
+      <aside class="card needs">
+        <h3>You need</h3>
+        <ul>{needs.map((n) => <li><Icon name="check" />{n}</li>)}</ul>
+        <div class="buttons">
+          <a class="button button-primary" href={LINKS.download}><Icon name="download" /> Download</a>
+          <a class="button button-secondary" href={LINKS.setup}><Icon name="arrowRight" /> Setup guide</a>
+        </div>
+        <p class="alt">After a Windows reset, install it again and give it the same folder. The history carries on.</p>
+      </aside>
+
+      <ol class="steps">
+        {
+          steps.map((s, i) => (
+            <li>
+              <span class="step-number" aria-hidden="true">{i + 1}</span>
+              <div>
+                <h3>{s.title}</h3>
+                <p class="muted" set:html={s.text} />
+                {s.command && (
+                  <div class="command">
+                    <code>{s.command}</code>
+                    <button type="button" aria-label={`Copy: ${s.title}`} title="Copy" hidden><Icon name="copy" /><Icon name="check" class="done" /></button>
+                  </div>
+                )}
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+
+<script>
+  // The button appears only where copying works: a script and a secure page.
+  if (navigator.clipboard)
+    document.querySelectorAll<HTMLButtonElement>('.command button').forEach((button) => {
+      button.hidden = false;
+      let back: ReturnType<typeof setTimeout>;
+      button.addEventListener('click', async () => {
+        const code = button.parentElement!.querySelector('code')!;
+        try {
+          await navigator.clipboard.writeText(code.textContent!);
+        } catch {
+          // The browser refused: select the command instead, ready for Ctrl+C.
+          getSelection()!.selectAllChildren(code);
+          return;
+        }
+        button.classList.add('copied');
+        button.title = 'Copied';
+        clearTimeout(back);
+        back = setTimeout(() => {
+          button.classList.remove('copied');
+          button.title = 'Copy';
+        }, 1800);
+      });
+    });
+</script>
+
+<style>
+  .install {
+    display: grid;
+    gap: 40px;
+  }
+
+  /* Phones: the card first, after the heading. Wide screens: the steps on the
+     left, the card on the right. */
+  @media (min-width: 960px) {
+    .install {
+      /* Wide enough for a whole command at 1280, the width phones get. */
+      grid-template-columns: 1.7fr 1fr;
+      align-items: start;
+    }
+
+    .steps {
+      order: -1;
+    }
+  }
+
+  .steps {
+    display: grid;
+    gap: 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .steps li {
+    display: flex;
+    gap: 16px;
+  }
+
+  .step-number {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--accent-dim);
+    color: var(--accent-bright);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .steps h3 {
+    font-size: var(--fs-body);
+    font-weight: 600;
+    margin: 5px 0 4px;
+  }
+
+  .steps li > div {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .command {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 5px 5px 5px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface-inset);
+  }
+
+  .command code {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    font-size: var(--fs-caption);
+    overflow-wrap: anywhere;
+  }
+
+  .command button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: none;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+
+  .command button[hidden] {
+    display: none;
+  }
+
+  .command button:hover {
+    background: var(--hover-fill);
+    color: var(--text);
+  }
+
+  .command button :global(svg) {
+    width: 17px;
+    height: 17px;
+  }
+
+  .command button :global(.done),
+  .command button.copied :global(svg) {
+    display: none;
+  }
+
+  .command button.copied :global(.done) {
+    display: block;
+    color: var(--accent-bright);
+  }
+
+  .needs {
+    display: grid;
+    gap: 16px;
+  }
+
+  .needs ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+  }
+
+  .needs li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .needs li :global(svg) {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    color: var(--accent-bright);
+  }
+
+  .alt {
+    color: var(--text-faint);
+    font-size: var(--fs-small);
+  }
+</style>

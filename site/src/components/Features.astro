@@ -1,0 +1,50 @@
+---
+import Icon, { type IconName } from './Icon.astro';
+
+const features: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'monitor', title: 'On the taskbar', text: "Two lines beside the clock, in its own font and size. Where there is no room, they move into the tray icon." },
+  { icon: 'database', title: 'Every second, kept', text: 'One sample a second, rolled into a record of each minute that is kept forever.' },
+  { icon: 'chart', title: 'What it has really done', text: "Today's and all-time peaks, the best 10 s, 1 min and 5 min averages, and the fastest second of every day." },
+  { icon: 'gauge', title: 'A speed test', text: 'Against the nearest datacentre or one of five far cities, over six connections or one, with latency under load.' },
+  { icon: 'scanSearch', title: 'Checked twice', text: 'Every run stands beside what the meter saw at the adapter while it ran. The two should agree.' },
+  { icon: 'shieldAlert', title: 'Honest about gaps', text: 'Sleep, restarts and adapter changes are marked in the record. If recording ever stops, it tells you.' },
+  { icon: 'layers', title: 'Small all day', text: 'About 30 MB of memory. The dashboard is a second process, gone when you close its window.' },
+  { icon: 'terminal', title: 'Yours to take', text: 'Export any of it as CSV from the menu, or read it from the command line.' },
+];
+---
+
+<section class="section" id="features" aria-labelledby="features-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="features-title">Live speed, and a record of it.</h2>
+      <p class="lead">It measures at the network adapter, so it counts what really crossed it.</p>
+    </div>
+    <ul class="grid features">
+      {
+        features.map((f) => (
+          <li class="card">
+            <span class="icon-tile"><Icon name={f.icon} /></span>
+            <h3>{f.title}</h3>
+            <p class="muted" set:html={f.text} />
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  .features {
+    --col-min: 280px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .features h3 {
+    margin-bottom: 6px;
+  }
+
+  .features p {
+    font-size: var(--fs-body);
+  }
+</style>

@@ -1,0 +1,134 @@
+---
+import { LINKS } from '../lib/site';
+
+const faqs = [
+  {
+    q: 'Are the peaks my line\'s speed?',
+    a: 'No. They are the fastest seconds that really happened, so a line nobody filled shows a low peak. The speed test is what fills it.',
+  },
+  {
+    q: 'What is "Meter saw"?',
+    a: 'The fastest second the meter logged at the adapter while a test ran: a separate measurement of the same thing. If the two disagree, one of them is wrong.',
+  },
+  {
+    q: 'Why is a far server so much slower?',
+    a: 'Distance, the route and the server itself all hold it back. Compare each server\'s runs with its own, and use Nearest for the line itself.',
+  },
+  {
+    q: 'How much data does a test use?',
+    a: 'What the choice says: 125, 310 or 620 MB, less if a slow line reaches the 20 second limit first. The meter itself uses none.',
+  },
+  {
+    q: 'What happens after a Windows reset?',
+    a: `If the history is on another drive, it survives. Install the app again and give it the same folder. <a href="${LINKS.setup}">The steps</a>.`,
+  },
+  {
+    q: 'I used the earlier C# meter. Does its history carry over?',
+    a: 'Yes. This is its successor and reads the same settings, history and speed tests, those from its web dashboard included.',
+  },
+  {
+    q: 'Is it free?',
+    a: `Yes, under the <a href="${LINKS.license}">MIT license</a>. Bugs and questions go to the <a href="${LINKS.issues}">issue tracker</a>.`,
+  },
+];
+---
+
+<section class="section" id="faq" aria-labelledby="faq-title">
+  <div class="container faq">
+    <div class="section-head">
+      <h2 id="faq-title">Questions, answered.</h2>
+    </div>
+    <div class="list">
+      {
+        faqs.map((item) => (
+          <details>
+            <summary>{item.q}</summary>
+            <p class="muted" set:html={item.a} />
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq {
+    display: grid;
+    gap: 8px;
+  }
+
+  .list {
+    border-top: 1px solid var(--page-line);
+  }
+
+  /* Wide screens: the heading on the left, the questions beside it. */
+  @media (min-width: 980px) {
+    .faq {
+      grid-template-columns: 1fr 2fr;
+      gap: 64px;
+      align-items: start;
+    }
+  }
+
+  details {
+    border-bottom: 1px solid var(--page-line);
+    border-radius: var(--radius-sm);
+    transition: background-color var(--dur) var(--ease);
+  }
+
+  /* Hover: the row lifts onto a surface and the question takes the accent. */
+  details:hover,
+  details[open] {
+    background: var(--surface);
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 14px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    transition: color var(--dur) var(--ease);
+  }
+
+  summary:hover {
+    color: var(--accent-bright);
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary::after {
+    content: '+';
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: var(--accent-bright);
+    font-size: var(--fs-h2);
+    line-height: 1;
+    transition:
+      background-color var(--dur) var(--ease),
+      box-shadow var(--dur) var(--ease);
+  }
+
+  summary:hover::after {
+    background: var(--accent-dim);
+    box-shadow: 0 0 16px var(--accent-glow);
+  }
+
+  details[open] summary::after {
+    content: '−';
+  }
+
+  details p {
+    padding: 0 14px 20px;
+  }
+</style>

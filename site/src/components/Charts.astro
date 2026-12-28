@@ -1,0 +1,193 @@
+---
+/**
+ * Every chart and readout in the app, drawn live by scripts/charts.js from a
+ * fixed seed: the same on every load, and nobody's connection. The ids are
+ * where the script draws.
+ */
+import '../styles/charts.css';
+import Icon from './Icon.astro';
+---
+
+<section class="section" id="charts" aria-labelledby="charts-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="charts-title">Every chart and readout, live.</h2>
+      <p class="lead"><Icon name="pointer" class="inline-icon" /> Hover, sort, open the menus and run the test. Every number is invented.</p>
+    </div>
+    <div class="seg-bar" id="units-bar">
+      <div class="seg" id="units" role="radiogroup" aria-label="Units">
+        <button role="radio" aria-checked="true" data-units="bits">Bits · Mbps</button>
+        <button role="radio" aria-checked="false" data-units="bytes">Bytes · MB/s</button>
+      </div>
+    </div>
+
+    <h3 class="group">The meter</h3>
+    <div class="gallery">
+
+      <article class="viz wide">
+        <header><h3>Taskbar readout</h3><span class="where">Windows taskbar</span>
+          <div class="seg seg-sm" id="tb-theme" role="radiogroup" aria-label="Taskbar theme">
+            <button role="radio" aria-checked="true" data-v="dark">Dark taskbar</button>
+            <button role="radio" aria-checked="false" data-v="light">Light taskbar</button>
+          </div>
+          <div class="seg seg-sm" id="tb-side" role="radiogroup" aria-label="Position">
+            <button role="radio" aria-checked="true" data-v="left">Left end</button>
+            <button role="radio" aria-checked="false" data-v="right">Beside the clock</button>
+          </div>
+        </header>
+        <p>Two lines in the clock's font and size, coloured by the <b>taskbar's</b> theme rather than the app's, so they always read on it. The window is owned by the taskbar, follows it frame by frame when it auto-hides, stays above it when Start opens, and never takes focus from what you are typing. While the bar is auto-hidden it lets clicks through, so the sliver that brings the bar back still works. Its colour can also be forced light or dark.</p>
+        <div class="tb-stage"><div class="tb" id="v-taskbar"></div></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Tray icon numbers</h3><span class="where">Notification area</span>
+          <div class="seg seg-sm" id="ico-layout" role="radiogroup" aria-label="Icon layout">
+            <button role="radio" aria-checked="true" data-v="both">Download and upload</button>
+            <button role="radio" aria-checked="false" data-v="down">Download only</button>
+            <button role="radio" aria-checked="false" data-v="up">Upload only</button>
+          </div>
+        </header>
+        <p>Where the taskbar has no room (vertical, or crowded) the numbers move into the tray icon. At 16 px a vector font leaves about five pixels of ink, so the digits are a <b>hand-placed pixel font</b>, three pixels wide, which keeps "9.4M" and "118M" readable. One metric alone is stretched to twice the height. Larger icons use real type. Hovering it also says when recording has stopped.</p>
+        <div class="icon-row">
+          <canvas id="v-icon-big" width="16" height="16" aria-label="The tray icon, magnified"></canvas>
+          <div class="icon-side">
+            <div class="icon-actual"><span class="tray-cap">Actual size</span><span class="tray-chip"><canvas id="v-icon-1x" width="16" height="16"></canvas></span></div>
+            <label class="check"><input type="checkbox" id="ico-unit" checked> Show unit letters</label>
+            <label class="check"><input type="checkbox" id="ico-uptop"> Upload on top</label>
+            <span class="tray-cap tip-cap">Hovering the icon</span>
+            <div class="tooltip-mock" id="v-icon-tip"></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="viz">
+        <header><h3>The menu</h3><span class="where">Right-click the readout or the icon</span></header>
+        <p>Rebuilt each time it opens, so a hot-plugged adapter shows up. <b>Automatic</b> meters the busiest adapter and <b>All adapters</b> sums them; the units apply everywhere at once, taskbar to dashboard. The first right-click opens it, and a click anywhere else, the taskbar included, closes it.</p>
+        <div class="menus">
+          <div class="menu menu-static menu-win" id="v-traymenu"></div>
+        </div>
+      </article>
+
+      <article class="viz wide">
+        <header><h3>Details panel</h3><span class="where">A click on the readout</span></header>
+        <p>A status line appears only when recording has stopped. Painted by hand, so it stays crisp at any display scaling, and coloured by the taskbar's theme like the readout.</p>
+        <div class="flyouts">
+          <div class="flyout fl-dark" id="v-flyout-dark"></div>
+          <div class="flyout fl-light" id="v-flyout-light"></div>
+        </div>
+      </article>
+
+    </div>
+
+    <h3 class="group">The Speed page</h3>
+    <div class="gallery">
+
+      <article class="viz wide">
+        <header><h3>Peaks and best sustained averages</h3>
+          <button type="button" class="mini-btn" id="cards-reload">Replay loading</button>
+        </header>
+        <p>The best unbroken averages come from the raw one-second samples. The records cover all of history; only the daily peak below follows a range. <b>Replay loading</b> shows the skeleton the page draws first, which is the page's own layout turned into shapes.</p>
+        <div class="figs" id="v-figs"></div>
+      </article>
+
+      <article class="viz wide">
+        <header><h3>Daily peak</h3>
+          <label class="range"><span class="visually-hidden">Days shown</span>
+            <select id="peak-range"><option value="7">7 days</option><option value="30" selected>30 days</option></select><Icon name="chevronDown" class="chevron" />
+          </label>
+        </header>
+        <p>The fastest second of each day, down and up <b>side by side</b> rather than stacked: two directions, not two parts of a whole. A day the meter never ran is an empty slot that says "Not recorded", never a zero. Hover a day for what moved and how long the meter ran.</p>
+        <div class="chart" id="v-peak"></div>
+        <div class="legend"><span><i class="sw-down"></i>Down</span><span><i class="sw-up"></i>Up</span></div>
+      </article>
+
+      <article class="viz wide">
+        <header><h3>Daily peak, all days</h3><div class="callout" id="v-peak-best"></div></header>
+        <p>The same daily peaks for <b>every day on record</b>, as a line each way: more days than bars can show. This history's line was upgraded part-way through, and the step shows.</p>
+        <div class="chart" id="v-peak-lines"></div>
+        <div class="legend"><span><i class="sw-down"></i>Down</span><span><i class="sw-up"></i>Up</span></div>
+      </article>
+
+    </div>
+
+    <h3 class="group">The Test page</h3>
+    <div class="gallery">
+
+      <article class="viz wide">
+        <header><h3>A speed test, end to end</h3></header>
+        <p>Simulated here: <b>nothing is downloaded</b>, and the run takes a few seconds instead of a real one's twenty or so. In the app the dial and the progress bar update ten times a second, and each leg's chart fills as it runs. The finished run joins the table below.</p>
+        <div class="testgrid">
+          <div class="tcard" id="t-run">
+            <div class="t-title" id="t-title">Ready</div>
+            <div class="t-sub" id="t-sub">&nbsp;</div>
+            <div class="t-choices">
+              <div><label class="stat-label" for="t-server">Server</label><span class="range"><select id="t-server"></select><Icon name="chevronDown" class="chevron" /></span></div>
+              <div><label class="stat-label" for="t-size">Test size</label><span class="range"><select id="t-size"></select><Icon name="chevronDown" class="chevron" /></span></div>
+              <div><label class="stat-label" for="t-conns">Connections</label><span class="range"><select id="t-conns"></select><Icon name="chevronDown" class="chevron" /></span></div>
+            </div>
+            <div class="gauge" id="t-gauge"></div>
+            <div class="progress" id="t-progress"><div class="ptrack"><div class="pfill" id="t-pfill"></div></div><div class="ptext" id="t-ptext">&nbsp;</div></div>
+            <div class="t-go"><button type="button" class="go-btn" id="t-go">Start test</button></div>
+          </div>
+          <div class="legs">
+            <div class="tcard leg" id="t-down"></div>
+            <div class="tcard leg" id="t-up"></div>
+          </div>
+        </div>
+        <div class="lat3" id="t-lat"></div>
+        <div id="t-notes"></div>
+      </article>
+
+      <article class="viz wide">
+        <header><h3>Download and upload, as they ran</h3></header>
+        <p>A headline is one number, and one number hides the shape: a slow ramp, a plateau that sagged, a link that stalled and recovered. Each leg is drawn on a curve that never overshoots, with the average dashed across it. Hover for the rate at any moment. The first second is left out of the average and the peak, because for an upload it mostly measures send buffers filling.</p>
+        <div class="legs2">
+          <div><div class="stat-label">Download</div><div class="chart" id="v-leg-down"></div></div>
+          <div><div class="stat-label">Upload</div><div class="chart" id="v-leg-up"></div></div>
+        </div>
+      </article>
+
+      <article class="viz">
+        <header><h3>The dial</h3>
+          <input type="range" id="dial-range" min="0" max="1000" value="620" aria-label="Rate shown on the dial">
+        </header>
+        <p>The scale is <b>logarithmic</b>, and that is the whole design decision: a home connection can be anything from a few Mbps to a gigabit, and on a linear dial sized for the fast case every ordinary speed sits pinned at the stop. Three decades of arc give 10 and 100 Mbps visibly different positions; the minor ticks at 2x and 5x keep it legible. Drag the slider; the needle eases in log space, as the app's does.</p>
+        <div class="dial-wrap"><div class="gauge gauge-lg" id="v-dial"></div></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Connection</h3></header>
+        <p>Both ends of what is being measured, from <code>speed.cloudflare.com/meta</code>, asked only once a test starts. The values below are documentation placeholders, not a real network.</p>
+        <div class="conn" id="v-conn"></div>
+      </article>
+
+      <article class="viz wide">
+        <header><h3>Previous runs</h3></header>
+        <p>Every run, beside what the meter <b>independently</b> recorded at the adapter while it ran: two measurements that should agree. "Meter saw" waits until every minute the run touched has been written; runs taken on a phone in the earlier web dashboard keep a dash there.</p>
+        <div id="v-runs"></div>
+      </article>
+
+    </div>
+
+    <h3 class="group">Around the window</h3>
+    <div class="gallery">
+
+      <article class="viz">
+        <header><h3>Top bar and settings</h3><span class="where">Dashboard</span></header>
+        <p>The live rates in the top bar are read from the meter once a second.</p>
+        <div class="dash-top" id="v-dashtop"></div>
+        <div class="menus"><div class="menu menu-static menu-win" id="v-gearmenu"></div></div>
+      </article>
+
+      <article class="viz">
+        <header><h3>Notifications</h3><span class="where">Windows</span></header>
+        <p>Shown by the meter's tray icon, whichever process has the news. Each can be turned off in the settings menu, except the one-time note the first time the window is closed.</p>
+        <div class="toasts" id="v-toasts"></div>
+      </article>
+
+    </div>
+  </div>
+  <div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
+</section>
+
+<script src="../scripts/charts.js"></script>

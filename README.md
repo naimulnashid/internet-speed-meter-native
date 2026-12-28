@@ -262,8 +262,8 @@ ones. The copies here are `speed.png` and `test.page.png` as WebP. `SpeedMeter.e
 and `--preview-flyout out.png` draw the tray icon at every size and the details
 panel, on both taskbar themes.
 
-**The project site** is built by `node site/build.mjs`; see
-[site/README.md](site/README.md).
+**The project site** is built with Astro, by `npm ci` and `npm run build` in
+`site\`; see [site/README.md](site/README.md).
 
 A **release build** is what `scripts\Install.ps1` publishes: a self-contained
 `dotnet publish` of `src\SpeedMeter.App` in Release.
