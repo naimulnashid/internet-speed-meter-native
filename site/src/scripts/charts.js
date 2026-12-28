@@ -123,7 +123,7 @@ const HISTORY = (() => {
     const line = downLine(t);
     const at = (h, m) => new Date(t + h * 3600000 + m * 60000);
     const down = line * (0.68 + 0.36 * rnd() ** 0.55);
-    const up = UP_LINE * (rnd() < 0.2 ? 0.75 + rnd() * 0.22 : 0.12 + 0.3 * rnd() ** 2);
+    const up = UP_LINE * (0.58 + 0.39 * Math.max(rnd(), rnd()));
     days.push({
       day: new Date(t),
       stats: {
@@ -136,26 +136,6 @@ const HISTORY = (() => {
     });
   }
   return days;
-})();
-
-const RECORDS = (() => {
-  const on = HISTORY.filter((d) => d.stats);
-  const best = (k) => on.reduce((a, d) => (d.stats[k].bps > a.bps ? d.stats[k] : a), { bps: 0, at: null });
-  const today = HISTORY[HISTORY.length - 1].stats;
-  // The sustained windows need raw seconds, which are kept 14 days.
-  const recent = on.filter((d) => d.day.getTime() > END - 14 * DAY_MS);
-  const top = recent.reduce((a, d) => (d.stats.down.bps > a.stats.down.bps ? d : a), recent[0]);
-  const base = top.stats.down;
-  const later = (m) => new Date(base.at.getTime() + m * 60000);
-  return {
-    todayDown: today.down, todayUp: today.up, bestDown: best('down'), bestUp: best('up'),
-    sustained: [
-      { label: '10 s', bps: base.bps * 0.967, at: base.at },
-      { label: '1 min', bps: base.bps * 0.951, at: base.at },
-      { label: '5 min', bps: base.bps * 0.78, at: later(15) },
-    ],
-    days: on.length, first: on[0].day,
-  };
 })();
 
 const PROFILES = [
@@ -225,6 +205,36 @@ const RUNS = (() => {
     runs.push(makeRun(rnd, at, opts.profileId ? { ...PROFILES[0], down: 10 * MB, up: 5 * MB } : profile, opts));
   }
   return runs.reverse();
+})();
+
+/* A test is traffic too: its day's peak is at least what the meter saw of it.
+   On a day the meter never ran, it saw nothing. */
+for (const run of RUNS) {
+  if (run.device) continue;
+  const { stats } = HISTORY[Math.floor((run.at.getTime() - FIRST) / DAY_MS)];
+  if (!stats) { run.meterSaw = null; continue; }
+  if (run.meterSaw > stats.down.bps) stats.down = { bps: run.meterSaw, at: run.at };
+  if (run.peakUpBps > stats.up.bps) stats.up = { bps: run.peakUpBps, at: run.at };
+}
+
+const RECORDS = (() => {
+  const on = HISTORY.filter((d) => d.stats);
+  const best = (k) => on.reduce((a, d) => (d.stats[k].bps > a.bps ? d.stats[k] : a), { bps: 0, at: null });
+  const today = HISTORY[HISTORY.length - 1].stats;
+  // The sustained windows need raw seconds, which are kept 14 days.
+  const recent = on.filter((d) => d.day.getTime() > END - 14 * DAY_MS);
+  const top = recent.reduce((a, d) => (d.stats.down.bps > a.stats.down.bps ? d : a), recent[0]);
+  const base = top.stats.down;
+  const later = (m) => new Date(base.at.getTime() + m * 60000);
+  return {
+    todayDown: today.down, todayUp: today.up, bestDown: best('down'), bestUp: best('up'),
+    sustained: [
+      { label: '10 s', bps: base.bps * 0.967, at: base.at },
+      { label: '1 min', bps: base.bps * 0.951, at: base.at },
+      { label: '5 min', bps: base.bps * 0.78, at: later(15) },
+    ],
+    days: on.length, first: on[0].day,
+  };
 })();
 
 /* ------------------------------------------------------------------ helpers */
@@ -533,8 +543,25 @@ function drawMenus() {
 function figHtml(label, valueBps, sub, color, size) {
   const [v, u] = splitRate(valueBps);
   return `<div class="fig"><div class="stat-label">${esc(label)}</div>
-    <div class="v"><b style="color:${color};font-size:${size}">${v}</b><small>${u}</small></div>
+    <div class="v"><b data-count="${v}" style="color:${color};font-size:${size}">${v}</b><small>${u}</small></div>
     ${sub.map((s, i) => `<div class="w${i ? ' faint' : ''}">${esc(s)}</div>`).join('')}</div>`;
+}
+
+/** Figures count up to their value, as the app's cards do (CountUp.cs). */
+function countUp(nodes) {
+  if (reducedMotion()) return;
+  nodes.forEach((el) => {
+    const final = el.dataset.count, to = parseFloat(final.replace(/,/g, ''));
+    const decimals = (final.split('.')[1] ?? '').length;
+    if (!Number.isFinite(to)) return;
+    const start = performance.now();
+    const step = (t) => {
+      const p = Math.min(1, Math.max(0, (t - start) / 700));
+      el.textContent = p < 1 ? (to * (1 - (1 - p) ** 3)).toFixed(decimals) : final;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
 }
 
 function drawFigs(skeleton = false) {
@@ -556,9 +583,10 @@ function drawFigs(skeleton = false) {
     figHtml('All-time peak down', r.bestDown.bps, [when(r.bestDown)], down, '2.3rem'),
     figHtml('All-time peak up', r.bestUp.bps, [when(r.bestUp)], up, '2.3rem'),
     ...r.sustained.map((s) => figHtml(`Best sustained ${s.label}`, s.bps, [stamp(s.at)], down, '2rem')),
-    `<div class="fig"><div class="stat-label">On record</div><div class="v"><b style="font-size:2rem">${count(r.days)}</b><small>days</small></div>
+    `<div class="fig"><div class="stat-label">On record</div><div class="v"><b data-count="${count(r.days)}" style="font-size:2rem">${count(r.days)}</b><small>days</small></div>
       <div class="w">since ${dayIso(r.first)}</div></div>`,
   ].join('');
+  countUp(el.querySelectorAll('[data-count]'));
   // Each peak goes to the chart it is the top of.
   el.querySelectorAll('.fig').forEach((f, i) => {
     if (i > 3) return;
@@ -604,14 +632,14 @@ function drawPeak() {
     const x0 = L + i * band;
     if (d.stats) {
       const left = x0 + (band - pairW) / 2;
-      bars += `<path d="${rTop(left, y(d.stats.down.bps), bw)}" fill="var(--down)"/><path d="${rTop(left + pairW - bw, y(d.stats.up.bps), bw)}" fill="var(--up)"/>`;
+      bars += `<g class="draw" style="animation-delay:${Math.round((i / days.length) * 300)}ms"><path d="${rTop(left, y(d.stats.down.bps), bw)}" fill="var(--down)"/><path d="${rTop(left + pairW - bw, y(d.stats.up.bps), bw)}" fill="var(--up)"/></g>`;
     }
     if ((days.length - 1 - i) % every === 0) labels += `<text x="${x0 + band / 2}" y="${H - 8}" text-anchor="middle">${dayShort(d.day)}</text>`;
   });
   const el = document.getElementById('v-peak');
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The fastest second of each day, down and up">
     ${yAxis(ticks, L, W - R, y)}<rect id="peak-wash" y="${T}" height="${pb - T}" fill="var(--chart-cursor)" visibility="hidden"/>
-    <g class="draw">${bars}</g>${labels}</svg>`;
+    ${bars}${labels}</svg>`;
   const svg = el.querySelector('svg'), wash = el.querySelector('#peak-wash');
   svg.addEventListener('pointermove', (e) => {
     const i = Math.floor((svgX(svg, e) - L) / band);
@@ -644,7 +672,7 @@ function drawPeakLines() {
   const labels = pts.map((p, i) => ((pts.length - 1 - i) % every ? '' : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${dayShort(p.day)}</text>`)).join('');
   const el = document.getElementById('v-peak-lines');
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The fastest second of every day on record, down and up">
-    ${yAxis(ticks, L, W - R, y)}<g>${line('down', 'var(--down)')}${line('up', 'var(--up)')}</g>${labels}
+    ${yAxis(ticks, L, W - R, y)}<g class="fade">${line('down', 'var(--down)')}${line('up', 'var(--up)')}</g>${labels}
     <line id="peak-lines-cursor" y1="${T}" y2="${pb}" stroke="var(--text-faint)" stroke-dasharray="4 4" visibility="hidden"/>
     ${['down', 'up'].map((dir) => `<circle class="peak-dot" data-dir="${dir}" r="4.5" fill="var(--${dir})" stroke="var(--bg-panel)" stroke-width="2" visibility="hidden"/>`).join('')}</svg>`;
   document.getElementById('v-peak-best').innerHTML = `Fastest day ${dayShort(RECORDS.bestDown.at)}<b>↓ ${rate(RECORDS.bestDown.bps)}</b>`;
@@ -1037,7 +1065,8 @@ function drawRuns(fresh = false) {
     const ran = r.tooShort ? `<td class="num warn" data-tip="Too short to be reliable"><svg class="warn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg>${r.downSeconds.toFixed(1)}s</td>` : `<td class="num dim">${r.downSeconds.toFixed(1)}s</td>`;
     const saw = r.device ? '<td class="num dim" data-tip="Run on another device; the meter only sees this PC">-</td>'
       : r.simulated ? '<td class="num dim" data-tip="Simulated on this page, so there was nothing for a meter to see. In the app: a dash until every minute the run touched is written.">-</td>'
-        : `<td class="num dim">${lastRecorded - r.at > 14 * DAY_MS ? '≤ ' : ''}${rate(r.meterSaw)}</td>`;
+        : r.meterSaw == null ? '<td class="num dim">-</td>'
+          : `<td class="num dim">${lastRecorded - r.at > 14 * DAY_MS ? '≤ ' : ''}${rate(r.meterSaw)}</td>`;
     return `<tr${fresh && i === 0 && runsPage === 1 ? ' class="fresh"' : ''}><td class="mono">${stampIso(r.at)}</td><td class="dim">${esc(r.server)}</td><td class="dim">${esc(size)}</td>
       <td class="num down">${rate(r.downBps)}</td><td class="num up">${rate(r.upBps)}</td><td class="num dim">${lat}</td>${loss}${ran}${saw}<td class="num dim">${bytes(r.downBytes + r.upBytes)}</td></tr>`;
   }).join('');

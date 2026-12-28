@@ -133,7 +133,7 @@ h3.group { margin: 40px 0 16px; font-size: 1.6rem; font-weight: 650; letter-spac
 /* figure cards */
 .figs { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 900px) { .figs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.fig { border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; background: var(--bg-inset); min-width: 0; animation: risein 500ms ease-out both; }
+.fig { border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; background: var(--bg-inset); min-width: 0; animation: risein 500ms ease-out backwards; }
 .fig .v { margin-top: 8px; display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
 .fig .v b { font-size: 2.3rem; font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
 .fig .v small { font-size: var(--fs-small); font-weight: 600; color: var(--text-dim); }
@@ -142,6 +142,11 @@ h3.group { margin: 40px 0 16px; font-size: 1.6rem; font-weight: 650; letter-spac
 .figs.skel .fig { animation: none; }
 .skel-bar { display: block; background: var(--skeleton); border-radius: 6px; }
 @keyframes risein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* A figure's card lifts under the pointer, as the app's do. */
+.fig, .leg, .lat3 .tcard { transition: transform 180ms, border-color 180ms; }
+.fig:hover, .leg:hover, .lat3 .tcard:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+.figs.skel .fig:hover { transform: none; }
 
 /* legend */
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-top: 10px; font-size: var(--fs-small); color: var(--text-dim); }
@@ -268,8 +273,8 @@ h3.group { margin: 40px 0 16px; font-size: 1.6rem; font-weight: 650; letter-spac
 .tip small { display: block; color: var(--text-faint); font-size: 12px; }
 
 /* charts drawing in */
-.draw { animation: rise 700ms ease-out both; transform-box: fill-box; transform-origin: bottom; }
-@keyframes rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.draw { animation: bar-rise 700ms ease-out both; transform-box: fill-box; transform-origin: bottom; }
+@keyframes bar-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .fade { animation: fade 600ms ease-out both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
