@@ -8,6 +8,11 @@
   the screen locked or the window covered, where Capture-Window.ps1's screen
   and PrintWindow grabs come back black. Writes screenshots\<name>.png (the
   window) and screenshots\<name>.page.png (the whole page, top to bottom).
+  A capture is checked: the window's title must name the page asked for from
+  first to last. The window is a real one on your screen, so a click in it, or
+  another copy's request, can change the page part way, and the picture would
+  then show the wrong page, half drawn. Such a capture is deleted and taken
+  once more; a second miss is an error.
   Runs against -DataDir (default .\demo-data) with its own settings and local
   folders, so neither the real history nor your preferences are touched.
 #>
@@ -39,17 +44,51 @@ $env:SPEEDMETER_DEBUG_FAKE_META = '1'
 # Through `powershell -File` an array arrives as one string, so views may
 # also be separated by semicolons: -Views 'speed=speed;test=test'.
 $Views = @($Views | ForEach-Object { $_ -split '\s*;\s*' } | Where-Object { $_ })
+
+# The demo dashboard's window titles while a capture ran, in order; $null when it never ended.
+function Watch-Titles($process, [int]$seconds) {
+  $seen = New-Object System.Collections.Generic.List[string]
+  $deadline = (Get-Date).AddSeconds($seconds)
+  while (-not $process.HasExited) {
+    if ((Get-Date) -ge $deadline) { return $null }
+    foreach ($p in (Get-Process SpeedMeter -ErrorAction SilentlyContinue)) {
+      $title = $p.MainWindowTitle
+      if ($p.Path -ieq $exe -and $title -and ($seen.Count -eq 0 -or $seen[$seen.Count - 1] -ne $title)) { $seen.Add($title) }
+    }
+    Start-Sleep -Milliseconds 100
+  }
+  return ,$seen.ToArray()
+}
+
 foreach ($view in $Views) {
   $name, $spec = $view -split '=', 2
+  $page = ($spec -split ',')[0]
+  # The window is named after its page, "Speed test ..." or "Speed ...". It opens
+  # on Speed and may go on to Test; once on the page asked for it must stay there.
+  $wanted = if ($page -eq 'test') { '^Speed test ' } else { '^Speed (?!test )' }
   $out = Join-Path $root "screenshots\$name.png"
   $env:SPEEDMETER_DEBUG_VIEW = $spec
   $env:SPEEDMETER_DEBUG_SNAPSHOT = $out
-  $p = Start-Process -FilePath $exe -PassThru
-  if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw "No snapshot of $name within 120 seconds." }
+  $good = $false
+  for ($attempt = 1; $attempt -le 2 -and -not $good; $attempt++) {
+    $p = Start-Process -FilePath $exe -PassThru
+    $titles = Watch-Titles $p 120
+    if ($null -eq $titles) { Stop-Process -Id $p.Id -Force; throw "No snapshot of $name within 120 seconds." }
+    # The meter exits first, its dashboard a moment later. Until the dashboard
+    # has gone, a new one would hand itself to it and draw nothing.
+    $deadline = (Get-Date).AddSeconds(20)
+    while ((Get-Process SpeedMeter -ErrorAction SilentlyContinue | Where-Object { $_.Path -ieq $exe }) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    Start-Sleep -Seconds 1
+    $arrived = $false
+    $left = $false
+    foreach ($title in $titles) {
+      if ($title -match $wanted) { $arrived = $true } elseif ($arrived) { $left = $true }
+    }
+    $good = $arrived -and -not $left
+    if ($good) { continue }
+    Remove-Item $out, ([IO.Path]::ChangeExtension($out, '.page.png')) -ErrorAction SilentlyContinue
+    Write-Output "Try $attempt of $name did not stay on the $page page. Leave its window alone while it runs."
+  }
+  if (-not $good) { throw "No good capture of $name after two tries." }
   Write-Output "Saved $out"
-  # The meter exits first, its dashboard a moment later. Until the dashboard
-  # has gone, a new one would hand itself to it and draw nothing.
-  $deadline = (Get-Date).AddSeconds(20)
-  while ((Get-Process SpeedMeter -ErrorAction SilentlyContinue | Where-Object { $_.Path -ieq $exe }) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
-  Start-Sleep -Seconds 1
 }
