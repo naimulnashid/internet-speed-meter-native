@@ -63,7 +63,7 @@ public static class OnyxChip
 /// the pager and raises <see cref="PageChanged"/>, on which the page loads
 /// its rows. When the total changes (rows pruned, a filter), call
 /// <see cref="Set"/>: a page past the new end becomes the last page.
-/// Copy with Theme.cs and Onyx.Core/Pages.cs.
+/// Copy with Theme.cs, Focus.cs and Onyx.Core/Pages.cs.
 /// </remarks>
 public sealed class Pager : UserControl
 {
@@ -92,7 +92,7 @@ public sealed class Pager : UserControl
     {
         Total = Math.Max(0, total);
         Page = Pages.Clamp(page, Pages.Count(Total, _pageSize));
-        Content = Build();
+        OnyxFocus.Keep(this, () => Content = Build());
     }
 
     private void Go(int page)
@@ -135,6 +135,7 @@ public sealed class Pager : UserControl
                 chip.MinWidth = 38.4;
                 chip.Padding = new Thickness(8.8, chip.Padding.Top, 8.8, chip.Padding.Bottom);
                 AutomationProperties.SetName(chip, n == Page ? $"Page {n}, current" : $"Page {n}");
+                AutomationProperties.SetAutomationId(chip, $"Page {n}");
                 // The hand on a page that would change something; the shown one is not a link.
                 if (n != Page) OnyxCursor.Hand(chip);
                 chip.Click += (_, _) => Go(n);
@@ -162,6 +163,7 @@ public sealed class Pager : UserControl
     private Button Step(string label, int to, bool enabled, string tip)
     {
         var chip = OnyxChip.Of(label);
+        AutomationProperties.SetAutomationId(chip, tip);
         // Disabled, so it is neither pressed nor reached by Tab.
         chip.IsEnabled = enabled;
         chip.Opacity = enabled ? 1 : 0.35;
@@ -212,6 +214,7 @@ public sealed class Pager : UserControl
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1);
         Typography.SetNumeralAlignment(box, Microsoft.UI.Xaml.FontNumeralAlignment.Tabular);
         AutomationProperties.SetName(box, $"Page number, 1 to {count}");
+        AutomationProperties.SetAutomationId(box, "Page number");
         box.BeforeTextChanging += (_, e) => e.Cancel = e.NewText.Any(c => c is < '0' or > '9');
         box.GotFocus += (_, _) => box.SelectAll();
 

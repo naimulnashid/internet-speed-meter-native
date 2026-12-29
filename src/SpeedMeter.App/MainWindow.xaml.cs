@@ -560,7 +560,7 @@ public sealed partial class MainWindow : Window
             Motion.Quiet = quiet && !fresh;
             try
             {
-                _pageHost.Content = page.Build();
+                OnyxFocus.Keep(_pageHost, () => _pageHost.Content = page.Build());
             }
             finally
             {
