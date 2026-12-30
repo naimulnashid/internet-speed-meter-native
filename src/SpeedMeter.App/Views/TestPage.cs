@@ -319,7 +319,7 @@ public sealed class TestPage(PageContext ctx) : IPage
 
     private Border RunsPanel(TestData data)
     {
-        Column Sortable(string header, RunColumn by, (string Label, string Text)? tip = null, bool? left = null) =>
+        Column Sortable(string header, RunColumn by, (string Label, string Text)? tip = null, bool? left = null, int hide = 0) =>
             new(header, tip, Left: left, OnSort: () =>
             {
                 _ascending = _sort == by ? !_ascending : RunOrder.StartsAscending(by);
@@ -327,14 +327,14 @@ public sealed class TestPage(PageContext ctx) : IPage
                 _page = 1;
                 _sorted = true;
                 ctx.Redraw();
-            }, SortMark: _sort == by ? (_ascending ? "↑" : "↓") : null, Focus: _sorted && _sort == by);
+            }, SortMark: _sort == by ? (_ascending ? "↑" : "↓") : null, Focus: _sorted && _sort == by, Hide: hide);
 
         var table = new DataTable([
-            Sortable("When", RunColumn.When), Sortable("Server", RunColumn.Server, left: true), Sortable("Size", RunColumn.Size, left: true), Sortable("Download", RunColumn.Download), Sortable("Upload", RunColumn.Upload),
+            Sortable("When", RunColumn.When), Sortable("Server", RunColumn.Server, left: true), Sortable("Size", RunColumn.Size, left: true, hide: 5), Sortable("Download", RunColumn.Download), Sortable("Upload", RunColumn.Upload),
             Sortable("Latency", RunColumn.Latency, ("Latency", "Idle / during download / during upload, each in its fixed place; a dash for a figure the run does not have.")),
-            Sortable("Loss", RunColumn.Loss), Sortable("Took", RunColumn.RanFor),
-            Sortable("Meter saw", RunColumn.MeterSaw, ("Meter saw", "The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set.")),
-            Sortable("Data", RunColumn.DataSpent),
+            Sortable("Loss", RunColumn.Loss, hide: 4), Sortable("Took", RunColumn.RanFor, hide: 2),
+            Sortable("Meter saw", RunColumn.MeterSaw, ("Meter saw", "The fastest second the meter logged at the adapter during the run: a completely separate measurement. A dash until every minute the run touched has been written (the meter writes once a minute), or when the meter was not running. One-second samples are not kept for ever: for a run older than them, ≤ marks the fastest second of the minutes it ran in, which other traffic may have set."), hide: 3),
+            Sortable("Data", RunColumn.DataSpent, hide: 1),
         ]) { RowPadding = 11 };
         _sorted = false;
 

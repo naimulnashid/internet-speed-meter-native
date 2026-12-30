@@ -10,10 +10,11 @@ namespace SpeedMeter.App.Controls;
 /// to (text left, figures right, by default the first column only is left),
 /// and for a sortable column the click and whether it is the sorted one.
 /// <paramref name="Focus"/> gives its header the keyboard once drawn: a sort
-/// redraws the table, and would otherwise drop the focus that pressed it.
+/// redraws the table, and would otherwise drop the focus that pressed it. One with
+/// a <paramref name="Hide"/> steps aside while the columns do not all fit, 1 first.
 /// </summary>
 public sealed record Column(string Header, (string Label, string Text)? Tip = null, double? Width = null, bool? Left = null,
-    Action? OnSort = null, string? SortMark = null, bool Focus = false)
+    Action? OnSort = null, string? SortMark = null, bool Focus = false, int Hide = 0)
 {
     public bool IsLeft(int index) => Left ?? index == 0;
 }
@@ -21,14 +22,14 @@ public sealed record Column(string Header, (string Label, string Text)? Tip = nu
 /// <summary>
 /// A data table in the dashboard's style: small uppercase headers, figures
 /// right-aligned in tabular digits, rows ruled faintly and lit on hover, and a
-/// footer row ruled a shade brighter. Only when its columns cannot fit the panel
-/// does it scroll sideways, rather than squeeze.
+/// footer row ruled a shade brighter. It never scrolls sideways: the gaps give
+/// way first, then the least needed columns, then the first column's text.
 /// </summary>
 public sealed class DataTable
 {
     /// <summary>
     /// Beside a cell: with room, and in a table too narrow for that. The gaps
-    /// give way before a column has to, or the table scrolls sideways.
+    /// give way before a column has to.
     /// </summary>
     private const double Gutter = 10, TightGutter = 3, Roomy = 1160;
 
@@ -37,6 +38,7 @@ public sealed class DataTable
     /// <summary>Vertical padding of a body cell.</summary>
     public double RowPadding { get; init; } = 13;
     private readonly Grid _grid = new();
+    private readonly OnyxTableFit _fit;
     private readonly List<Column> _columns;
     private int _row;
 
@@ -51,6 +53,8 @@ public sealed class DataTable
             });
         }
         AddHeader();
+        _fit = new OnyxTableFit(_grid, 0, [.. _columns.Select((c, i) => (c.Hide, i)).Where(c => c.Hide > 0).OrderBy(c => c.Hide).Select(c => c.i)]);
+        _fit.SizeChanged += (_, e) => Space(e.NewSize.Width >= Roomy ? Gutter : TightGutter);
     }
 
     private void AddHeader()
@@ -150,20 +154,8 @@ public sealed class DataTable
 
     public int RowCount => _row - 1;
 
-    /// <summary>The table in its sideways scroller.</summary>
-    public ScrollViewer Build()
-    {
-        var scroller = new ScrollViewer
-        {
-            Content = _grid,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollMode = ScrollMode.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            VerticalScrollMode = ScrollMode.Disabled,
-        };
-        scroller.SizeChanged += (_, e) => Space(e.NewSize.Width >= Roomy ? Gutter : TightGutter);
-        return scroller;
-    }
+    /// <summary>The table, at its panel's width.</summary>
+    public OnyxTableFit Build() => _fit;
 
     private void Space(double gutter)
     {
@@ -176,5 +168,6 @@ public sealed class DataTable
             if (Grid.GetRow(cell) == 0 && cell is Border head) head.Padding = new Thickness(gutter, 11, gutter, 11);
             else cell.Margin = new Thickness(gutter, RowPadding, gutter, RowPadding);
         }
+        _fit.Refit();
     }
 }
