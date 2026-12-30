@@ -186,12 +186,12 @@ public sealed class TestPage(PageContext ctx) : IPage
         _upChart.Set([.. session.UpSeries], shown?.UpBps);
         UIElement[] cards =
         [
-            Parts.FigureCard("Download", LegValue(shown is null ? Parts.Figure("-", null, Directions.DownBrush) : Parts.RateValue(shown.DownBps, units, Directions.DownBrush),
+            Parts.FigureCard(LineIcon.Download, "Download", LegValue(shown is null ? Parts.Figure("-", null, Directions.DownBrush) : Parts.RateValue(shown.DownBps, units, Directions.DownBrush),
                 shown is null ? null : $"peak second {Format.Rate(shown.PeakDownBps, units)}",
-                shown is null ? null : $"{Format.Bytes(shown.DownBytes)} over {shown.DownSeconds:0.0}s"), [], 0, Parts.Icon("", Directions.DownBrush), _downChart),
-            Parts.FigureCard("Upload", LegValue(shown is null ? Parts.Figure("-", null, Directions.UpBrush) : Parts.RateValue(shown.UpBps, units, Directions.UpBrush),
+                shown is null ? null : $"{Format.Bytes(shown.DownBytes)} over {shown.DownSeconds:0.0}s"), [], 0, _downChart),
+            Parts.FigureCard(LineIcon.Upload, "Upload", LegValue(shown is null ? Parts.Figure("-", null, Directions.UpBrush) : Parts.RateValue(shown.UpBps, units, Directions.UpBrush),
                 shown is null ? null : $"peak second {(shown.PeakUpBps is { } pu ? Format.Rate(pu, units) : "-")}",
-                shown is null ? null : $"{Format.Bytes(shown.UpBytes)} over {shown.UpSeconds:0.0}s"), [], 60, Parts.Icon("", Directions.UpBrush), _upChart),
+                shown is null ? null : $"{Format.Bytes(shown.UpBytes)} over {shown.UpSeconds:0.0}s"), [], 60, _upChart),
         ];
         // Two equal rows: stretched to the dial card's height, each takes half.
         var stack = new Grid { RowSpacing = 18.4 };
@@ -277,18 +277,18 @@ public sealed class TestPage(PageContext ctx) : IPage
         var loss = r?.Loss;
         return
         [
-            Parts.FigureCard("Latency", r is null ? Parts.Figure("-", null) : Parts.Figure(r.LatencyMs.ToString("0", CultureInfo.InvariantCulture), "ms"),
+            Parts.FigureCard(LineIcon.Timer, "Latency", r is null ? Parts.Figure("-", null) : Parts.Figure(r.LatencyMs.ToString("0", CultureInfo.InvariantCulture), "ms"),
                 [r is null ? null : "idle",
                  r?.LoadedLatencyMs is { } d ? $"download {Ms(d)} ({Rise(d - r.LatencyMs)})" : r is null ? null : "download not measured",
-                 r?.LoadedUpLatencyMs is { } u ? $"upload {Ms(u)} ({Rise(u - r.LatencyMs)})" : r is null ? null : "upload not measured"], 120, Parts.Icon("")),
-            Parts.FigureCard("Jitter", r is null ? Parts.Figure("-", null) : Parts.Figure(r.JitterMs.ToString("0.0", CultureInfo.InvariantCulture), "ms"),
+                 r?.LoadedUpLatencyMs is { } u ? $"upload {Ms(u)} ({Rise(u - r.LatencyMs)})" : r is null ? null : "upload not measured"], 120),
+            Parts.FigureCard(LineIcon.AudioWaveform, "Jitter", r is null ? Parts.Figure("-", null) : Parts.Figure(r.JitterMs.ToString("0.0", CultureInfo.InvariantCulture), "ms"),
                 [r is null ? null : "idle",
                  r?.LoadedJitterMs is { } dj ? $"download {Ms(dj, 1)}" : r is null ? null : "download not measured",
-                 r?.LoadedUpJitterMs is { } uj ? $"upload {Ms(uj, 1)}" : r is null ? null : "upload not measured"], 180, Parts.Icon("")),
-            Parts.FigureCard("Packet loss", Parts.Figure(loss is not null ? Pct(loss.Total) : r is not null ? "n/a" : "-", null),
+                 r?.LoadedUpJitterMs is { } uj ? $"upload {Ms(uj, 1)}" : r is null ? null : "upload not measured"], 180),
+            Parts.FigureCard(LineIcon.PackageX, "Packet loss", Parts.Figure(loss is not null ? Pct(loss.Total) : r is not null ? "n/a" : "-", null),
                 [loss is not null ? Line("idle", loss.Idle) : r is not null ? "pings got no answer at all" : null,
                  loss is not null ? Line("download", loss.Down) : null,
-                 loss is not null ? Line("upload", loss.Up) : null], 240, Parts.Icon("")),
+                 loss is not null ? Line("upload", loss.Up) : null], 240),
         ];
     }
 

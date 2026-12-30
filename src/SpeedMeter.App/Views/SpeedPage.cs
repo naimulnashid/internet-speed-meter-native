@@ -80,8 +80,6 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         if (data.Problem is { } problem) page.Children.Add(Parts.Alert("Speed history is not being recorded", problem, "Details are in `error.log` beside settings.ini. Nothing is lost from before it stopped."));
 
         static string When(Peak peak) => peak.AtUtc is { } at ? Format.Stamp(at) : "never observed";
-        static UIElement Down() => Parts.Icon("\uE896", Directions.DownBrush);
-        static UIElement Up() => Parts.Icon("\uE898", Directions.UpBrush);
         // Each peak goes to the chart it is the top of. The panels are built
         // first, so the cards above them have somewhere to go.
         var daily = DailyPanel(data);
@@ -89,20 +87,20 @@ public sealed class SpeedPage(PageContext ctx) : IPage
         (string, Action)? ToDaily(string card) => ($"{card}: show the daily peak chart", () => ctx.ScrollTo(daily));
         (string, Action)? ToEvery(string card) => every is null ? null : ($"{card}: show the daily peak of all days", () => ctx.ScrollTo(every));
         page.Children.Add(Parts.Grid(215,
-            Parts.FigureCard("Today's peak down", Parts.RateValue(data.TodayDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.TodayDown)], 0, Down(), link: ToDaily("Today's peak down")),
-            Parts.FigureCard("Today's peak up", Parts.RateValue(data.TodayUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.TodayUp)], 60, Up(), link: ToDaily("Today's peak up")),
-            Parts.FigureCard("All-time peak down", Parts.RateValue(data.BestDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.BestDown)], 120, Down(), link: ToEvery("All-time peak down")),
-            Parts.FigureCard("All-time peak up", Parts.RateValue(data.BestUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.BestUp)], 180, Up(), link: ToEvery("All-time peak up"))));
+            Parts.FigureCard(LineIcon.Download, "Today's peak down", Parts.RateValue(data.TodayDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.TodayDown)], 0, link: ToDaily("Today's peak down")),
+            Parts.FigureCard(LineIcon.Upload, "Today's peak up", Parts.RateValue(data.TodayUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.TodayUp)], 60, link: ToDaily("Today's peak up")),
+            Parts.FigureCard(LineIcon.Download, "All-time peak down", Parts.RateValue(data.BestDown.BytesPerSecond, data.Units, Directions.DownBrush), [When(data.BestDown)], 120, link: ToEvery("All-time peak down")),
+            Parts.FigureCard(LineIcon.Upload, "All-time peak up", Parts.RateValue(data.BestUp.BytesPerSecond, data.Units, Directions.UpBrush), [When(data.BestUp)], 180, link: ToEvery("All-time peak up"))));
 
         // The second row ends with how much history the figures stand on.
         var sustained = data.Sustained ?? [];
-        var record = Parts.FigureCard("On record",
+        var record = Parts.FigureCard(LineIcon.CalendarDays, "On record",
             Parts.Figure(Format.Count(data.DaysRecorded), data.DaysRecorded == 1 ? "day" : "days"),
-            [$"since {Format.Day(data.FirstDay.Value)}"], sustained.Count * 60, Parts.Icon("\uE787"));
-        page.Children.Add(Parts.Grid(215, [.. sustained.Select((s, i) => Parts.FigureCard(
+            [$"since {Format.Day(data.FirstDay.Value)}"], sustained.Count * 60);
+        page.Children.Add(Parts.Grid(215, [.. sustained.Select((s, i) => Parts.FigureCard(LineIcon.Gauge,
             $"Best sustained {(s.WindowSeconds < 60 ? $"{s.WindowSeconds} s" : $"{s.WindowSeconds / 60} min")}",
             Parts.RateValue(s.BytesPerSecond, data.Units, Directions.DownBrush),
-            [s.StartUtc is { } at ? Format.Stamp(at) : "no unbroken window that long"], i * 60, Parts.Icon("\uE916", Directions.DownBrush))), record]));
+            [s.StartUtc is { } at ? Format.Stamp(at) : "no unbroken window that long"], i * 60)), record]));
 
         if (data.Sustained is null)
         {

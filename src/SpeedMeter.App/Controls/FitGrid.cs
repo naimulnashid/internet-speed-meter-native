@@ -29,7 +29,13 @@ public sealed class FitGrid : Panel
     /// Never more tracks than children: auto-fit collapses empty tracks, so
     /// four cards in room for five stretch to fill the row.
     /// </summary>
-    private int Columns(double width) => Math.Max(1, Math.Min(Math.Max(1, Children.Count), _columnsFor(double.IsFinite(width) ? width : 1200)));
+    private int Columns(double width)
+    {
+        var columns = Math.Max(1, Math.Min(Math.Max(1, Children.Count), _columnsFor(double.IsFinite(width) ? width : 1200)));
+        // Nor one card left alone under a row of three or more: four cards go from four to two.
+        while (columns > 2 && Children.Count % columns == 1) columns--;
+        return columns;
+    }
 
     protected override Size MeasureOverride(Size available)
     {

@@ -275,6 +275,7 @@ Please leave your own speeds, addresses and adapter names out of reports.
 
 Released under the [MIT](LICENSE) license. Geist and Geist Mono are bundled
 under the SIL Open Font License (`src/SpeedMeter.App/Assets/Fonts/OFL.txt`).
+The line icons are [Lucide](https://lucide.dev)'s (`src/SpeedMeter.App/Assets/Lucide-LICENSE.txt`).
 
 Questions and bug reports go to the
 [issue tracker](https://github.com/naimulnashid/internet-speed-meter-native/issues).

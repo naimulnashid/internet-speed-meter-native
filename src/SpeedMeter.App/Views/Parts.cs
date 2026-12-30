@@ -63,21 +63,22 @@ public static class Parts
         return row;
     }
 
-    /// <summary>A figure card: label (with an optional icon at the right), the value, and lines under it.</summary>
-    public static Border FigureCard(string label, UIElement value, IEnumerable<string?> lines, int delay = 0, UIElement? icon = null, UIElement? footer = null, (string Name, Action Open)? link = null)
+    /// <summary>
+    /// A figure card: the label behind its icon (one of <see cref="LineIcon"/>'s), the
+    /// value, and lines under it. The icon is the label's grey: download and
+    /// upload are told apart by the figure's colour, the arrow and the words.
+    /// </summary>
+    public static Border FigureCard(string icon, string label, UIElement value, IEnumerable<string?> lines, int delay = 0, UIElement? footer = null, (string Name, Action Open)? link = null)
     {
         var stack = new StackPanel();
-        var head = new Microsoft.UI.Xaml.Controls.Grid();
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var head = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 8 };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.Children.Add(LineIcon.Of(icon, OnyxTheme.TextFaintBrush));
         var name = StatLabel(label);
         name.IsTextTrimmedChanged += (_, _) => ToolTipService.SetToolTip(name, name.IsTextTrimmed ? Ui.TipContent(label) : null);
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(name, 1);
         head.Children.Add(name);
-        if (icon is FrameworkElement i)
-        {
-            Microsoft.UI.Xaml.Controls.Grid.SetColumn(i, 1);
-            head.Children.Add(i);
-        }
         stack.Children.Add(head);
         if (value is FrameworkElement fe) fe.Margin = new Thickness(0, 8, 0, 0);
         stack.Children.Add(value);
@@ -198,13 +199,4 @@ public static class Parts
 
     /// <summary>A mono cell: the dates in the runs table.</summary>
     public static TextBlock MonoCell(string text, Brush? brush = null) => Ui.Mono(text, brush ?? OnyxTheme.TextBrush);
-
-    /// <summary>A badge glyph for a result card, in the card's tone.</summary>
-    public static FontIcon Icon(string glyph, Brush? brush = null) => new()
-    {
-        Glyph = glyph,
-        FontSize = 18,
-        Foreground = brush ?? OnyxTheme.TextFaintBrush,
-        VerticalAlignment = VerticalAlignment.Top,
-    };
 }
