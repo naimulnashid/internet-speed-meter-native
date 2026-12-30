@@ -43,8 +43,14 @@ public static class LineIcon
     public const string Activity =
         "M22 12 h-2.48 a2 2 0 0 0 -1.93 1.46 l-2.35 8.36 a0.25 0.25 0 0 1 -0.48 0 L9.24 2.18 a0.25 0.25 0 0 0 -0.48 0 l-2.35 8.36 A2 2 0 0 1 4.49 12 H2";
 
+    public const string ArrowDownToLine =
+        "M12 17 V3 M6 11 l6 6 l6 -6 M19 21 H5";
+
     public const string ArrowDownUp =
         "M3 16 l4 4 l4 -4 M7 20 V4 M21 8 l-4 -4 l-4 4 M17 4 v16";
+
+    public const string ArrowUpFromLine =
+        "M18 9 l-6 -6 l-6 6 M12 3 v14 M5 21 h14";
 
     public const string AudioWaveform =
         "M2 13 a2 2 0 0 0 2 -2 V7 a2 2 0 0 1 4 0 v13 a2 2 0 0 0 4 0 V4 a2 2 0 0 1 4 0 v13 a2 2 0 0 0 4 0 v-4 a2 2 0 0 1 2 -2";
@@ -70,6 +76,9 @@ public static class LineIcon
     public const string CloudUpload =
         "M12 13 v8 M5 16.75 A7 7 0 1 1 15.71 9 h1.79 a4.5 4.5 0 0 1 1.5 8.742 M9 16 l3 -3 l3 3";
 
+    public const string Cpu =
+        "M12 20 v2 M12 2 v2 M17 20 v2 M17 2 v2 M2 12 h2 M2 17 h2 M2 7 h2 M20 12 h2 M20 17 h2 M20 7 h2 M7 20 v2 M7 2 v2 M6 4 h12 a2 2 0 0 1 2 2 v12 a2 2 0 0 1 -2 2 h-12 a2 2 0 0 1 -2 -2 v-12 a2 2 0 0 1 2 -2 Z M9 8 h6 a1 1 0 0 1 1 1 v6 a1 1 0 0 1 -1 1 h-6 a1 1 0 0 1 -1 -1 v-6 a1 1 0 0 1 1 -1 Z";
+
     public const string Database =
         "M3 5 a9 3 0 1 0 18 0 a9 3 0 1 0 -18 0 Z M3 5 v14 a9 3 0 0 0 18 0 V5 M3 12 a9 3 0 0 0 18 0";
 
@@ -78,6 +87,9 @@ public static class LineIcon
 
     public const string Download =
         "M12 15 V3 M21 15 v4 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 v-4 M7 10 l5 5 l5 -5";
+
+    public const string Flame =
+        "M12 3 q1 4 4 6.5 t3 5.5 a1 1 0 0 1 -14 0 a5 5 0 0 1 1 -3 a1 1 0 0 0 5 0 c0 -2 -1.5 -3 -1.5 -5 q0 -2 2.5 -4";
 
     public const string Gauge =
         "M12 14 l4 -4 M3.34 19 a10 10 0 1 1 17.32 0";
@@ -103,6 +115,12 @@ public static class LineIcon
     public const string MemoryStick =
         "M12 12 v-2 M12 18 v-2 M16 12 v-2 M16 18 v-2 M2 11 h1.5 M20 18 v-2 M20.5 11 H22 M4 18 v-2 M8 12 v-2 M8 18 v-2 M4 6 h16 a2 2 0 0 1 2 2 v6 a2 2 0 0 1 -2 2 h-16 a2 2 0 0 1 -2 -2 v-6 a2 2 0 0 1 2 -2 Z";
 
+    public const string MessageSquare =
+        "M22 17 a2 2 0 0 1 -2 2 H6.828 a2 2 0 0 0 -1.414 0.586 l-2.202 2.202 A0.71 0.71 0 0 1 2 21.286 V5 a2 2 0 0 1 2 -2 h16 a2 2 0 0 1 2 2 Z";
+
+    public const string Mountain =
+        "M8 3 l4 8 l5 -5 l5 15 H2 L8 3 Z";
+
     public const string MousePointerClick =
         "M14 4.1 L12 6 M5.1 8 l-2.9 -0.8 M6 12 l-1.9 2 M7.2 2.2 L8 5.1 M9.037 9.69 a0.498 0.498 0 0 1 0.653 -0.653 l11 4.5 a0.5 0.5 0 0 1 -0.074 0.949 l-4.349 1.041 a1 1 0 0 0 -0.74 0.739 l-1.04 4.35 a0.5 0.5 0 0 1 -0.95 0.074 Z";
 
@@ -118,6 +136,9 @@ public static class LineIcon
     public const string ScrollText =
         "M15 12 h-5 M15 8 h-5 M19 17 V5 a2 2 0 0 0 -2 -2 H4 M8 21 h12 a2 2 0 0 0 2 -2 v-1 a1 1 0 0 0 -1 -1 H11 a1 1 0 0 0 -1 1 v1 a2 2 0 1 1 -4 0 V5 a2 2 0 1 0 -4 0 v2 a1 1 0 0 0 1 1 h3";
 
+    public const string SquareTerminal =
+        "M7 11 l2 -2 l-2 -2 M11 13 h4 M5 3 h14 a2 2 0 0 1 2 2 v14 a2 2 0 0 1 -2 2 h-14 a2 2 0 0 1 -2 -2 v-14 a2 2 0 0 1 2 -2 Z";
+
     public const string Thermometer =
         "M14 4 v10.54 a4 4 0 1 1 -4 0 V4 a2 2 0 0 1 4 0";
 
@@ -129,6 +150,9 @@ public static class LineIcon
 
     public const string TriangleAlert =
         "M21.73 18 l-8 -14 a2 2 0 0 0 -3.48 0 l-8 14 A2 2 0 0 0 4 21 h16 a2 2 0 0 0 1.73 -3 M12 9 v4 M12 17 h0.01";
+
+    public const string Trophy =
+        "M10 14.66 V17 a1 1 0 0 1 -1 1 a2 2 0 0 0 -2 2 v2 M14 14.66 V17 a1 1 0 0 0 1 1 a2 2 0 0 1 2 2 v2 M17.916 10 H19.5 A2.5 2.5 0 0 0 22 7.5 V5 a1 1 0 0 0 -1 -1 h-3 M4 22 h16 M6 9 a6 6 0 0 0 12 0 V3 a1 1 0 0 0 -1 -1 H7 a1 1 0 0 0 -1 1 Z M6.084 10 H4.5 A2.5 2.5 0 0 1 2 7.5 V5 a1 1 0 0 1 1 -1 h3";
 
     public const string Upload =
         "M12 3 v12 M17 8 l-5 -5 l-5 5 M21 15 v4 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 v-4";
