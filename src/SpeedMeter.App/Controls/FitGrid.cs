@@ -19,6 +19,12 @@ public sealed class FitGrid : Panel
 
     public double Gap { get; init; } = 16;
 
+    /// <summary>
+    /// Cards to count as present, for a grid that is one part of a longer list:
+    /// a part with few cards then keeps the whole list's column width.
+    /// </summary>
+    public int MinTracks { get; set; }
+
     public FitGrid(Func<double, int> columnsFor) => _columnsFor = columnsFor;
 
     /// <summary>auto-fit, minmax(<paramref name="min"/>, 1fr).</summary>
@@ -27,15 +33,19 @@ public sealed class FitGrid : Panel
 
     /// <summary>
     /// Never more tracks than children: auto-fit collapses empty tracks, so
-    /// four cards in room for five stretch to fill the row.
+    /// four cards in room for five stretch to fill the row. Nor one card left
+    /// alone under a row of three or more: four cards go from four to two, and
+    /// an odd one under a pair fills its row (<see cref="Fills"/>). A part of a longer list (<see cref="MinTracks"/>) keeps the list's columns.
     /// </summary>
     private int Columns(double width)
     {
-        var columns = Math.Max(1, Math.Min(Math.Max(1, Children.Count), _columnsFor(double.IsFinite(width) ? width : 1200)));
-        // Nor one card left alone under a row of three or more: four cards go from four to two.
-        while (columns > 2 && Children.Count % columns == 1) columns--;
+        var columns = Math.Max(1, Math.Min(Math.Max(MinTracks, Children.Count), _columnsFor(double.IsFinite(width) ? width : 1200)));
+        while (MinTracks == 0 && columns > 2 && Children.Count % columns == 1) columns--;
         return columns;
     }
+
+    /// <summary>The last card of an odd number in two columns: as wide as the two above it, not half a row and a gap.</summary>
+    private bool Fills(int index, int columns) => MinTracks == 0 && columns == 2 && index == Children.Count - 1 && index > 0 && index % 2 == 0;
 
     protected override Size MeasureOverride(Size available)
     {
@@ -48,7 +58,7 @@ public sealed class FitGrid : Panel
             double rowHeight = 0;
             for (var i = start; i < Math.Min(Children.Count, start + columns); i++)
             {
-                Children[i].Measure(new Size(cellWidth, double.PositiveInfinity));
+                Children[i].Measure(new Size(Fills(i, columns) ? width : cellWidth, double.PositiveInfinity));
                 rowHeight = Math.Max(rowHeight, Children[i].DesiredSize.Height);
             }
             height += rowHeight + (start > 0 ? Gap : 0);
@@ -71,7 +81,7 @@ public sealed class FitGrid : Panel
             for (var i = start; i < Math.Min(Children.Count, start + columns); i++)
             {
                 var column = i - start;
-                Children[i].Arrange(new Rect(column * (cellWidth + Gap), y, cellWidth, rowHeight));
+                Children[i].Arrange(new Rect(column * (cellWidth + Gap), y, Fills(i, columns) ? final.Width : cellWidth, rowHeight));
             }
             y += rowHeight + Gap;
         }
