@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SpeedMeter.Core;
 using SpeedMeter.Core.View;
 
@@ -6,7 +7,8 @@ namespace SpeedMeter.App.State;
 
 /// <summary>
 /// The app's own preferences, in the local folder: cheap to lose, so they do
-/// not belong with the history. An unreadable file means the defaults. The
+/// not belong with the history. A file that cannot be read means the defaults
+/// for now, and is never saved over with them. The
 /// meter's settings (units, the taskbar text, the folders) stay in settings.ini.
 /// </summary>
 /// <remarks>Read from both the meter thread and the window's; writes are serialised.</remarks>
@@ -44,28 +46,38 @@ public sealed class UiSettings
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
-    public static UiSettings Load()
+    /// <summary>These are defaults standing in for a file that could not be read: saving them would lose what it holds.</summary>
+    [JsonIgnore]
+    public bool StandIn { get; private init; }
+
+    /// <param name="known">What to go on with when the file cannot be read; null for the defaults.</param>
+    public static UiSettings Load(UiSettings? known = null)
     {
         try
         {
-            if (File.Exists(FilePath)) return JsonSerializer.Deserialize<UiSettings>(File.ReadAllText(FilePath)) ?? new UiSettings();
+            return SettingsFile.Read(FilePath) is { } text ? JsonSerializer.Deserialize<UiSettings>(text) ?? new UiSettings() : new UiSettings();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (IOException)
         {
+            return known ?? new UiSettings { StandIn = true };
         }
-        return new UiSettings();
+        catch (JsonException)
+        {
+            // Damaged: nothing in it to keep.
+            return new UiSettings();
+        }
     }
 
     public void Save()
     {
+        if (StandIn) return;
         lock (SaveLock)
         {
             try
             {
-                Directory.CreateDirectory(AppPaths.LocalDir);
-                File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Options));
+                SettingsFile.Write(FilePath, JsonSerializer.Serialize(this, Options));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (IOException)
             {
                 // A preference that did not stick is not worth an error.
             }
