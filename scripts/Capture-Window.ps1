@@ -30,10 +30,22 @@ param(
   # Leave the size to the app (SPEEDMETER_DEBUG_FULLPAGE grows the window to the
   # page's height) and capture once it has stopped changing.
   [switch]$AppSized,
+  # Show the window on the real screen, in front: needed for a hover or a click,
+  # and for nothing else. Without -Exe the window is already there.
+  [switch]$Foreground,
   [switch]$Close
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Off the screen unless asked otherwise: this script runs itself again on a
+# desktop of its own, where the app's window can neither be seen nor take the
+# keyboard. The app is always closed there, with or without -Close.
+if ($Exe -and -not $Foreground -and $env:ONYX_HIDDEN_DESKTOP -ne '1') {
+  if ($HoverX -ge 0) { throw 'A hover or a click takes over the real pointer. Pass -Foreground, and ask whoever is at the PC first.' }
+  & (Join-Path $PSScriptRoot 'Run-Hidden.ps1') -File $PSCommandPath -Parameters $PSBoundParameters
+  return
+}
 
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
@@ -83,6 +95,25 @@ public static class WindowCapture {
 
   public static string Size(IntPtr h) { RECT r; GetWindowRect(h, out r); return (r.R - r.L) + "x" + (r.B - r.T); }
 
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  // The process's largest visible top-level window, or with 0 any process's.
+  // Its "main" window can be a tooltip or a 70x70 helper of WinUI's, never the page.
+  public static IntPtr Largest(int pid) {
+    IntPtr best = IntPtr.Zero; long area = 200 * 200;
+    EnumWindows((h, l) => {
+      uint owner; GetWindowThreadProcessId(h, out owner);
+      if ((pid != 0 && owner != (uint)pid) || !IsWindowVisible(h)) return true;
+      RECT r; GetWindowRect(h, out r);
+      long a = (long)(r.R - r.L) * (r.B - r.T);
+      if (a > area) { area = a; best = h; }
+      return true;
+    }, IntPtr.Zero);
+    return best;
+  }
+
   [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
@@ -121,14 +152,17 @@ if ($Exe) {
 }
 
 $deadline = (Get-Date).AddSeconds(30)
-while ($proc.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
+# On the hidden desktop every window is this run's, also one a child process opened.
+$owner = if ($env:ONYX_HIDDEN_DESKTOP -eq '1') { 0 } else { $proc.Id }
+$h = [WindowCapture]::Largest($owner)
+while ($h -eq [IntPtr]::Zero -and (Get-Date) -lt $deadline) {
   Start-Sleep -Milliseconds 250
   $proc.Refresh()
   if ($proc.HasExited) { throw "The app exited with code $($proc.ExitCode) before showing a window." }
+  $h = [WindowCapture]::Largest($owner)
 }
-if ($proc.MainWindowHandle -eq 0) { throw 'No window appeared within 30 seconds.' }
+if ($h -eq [IntPtr]::Zero) { throw 'No window appeared within 30 seconds.' }
 
-$h = $proc.MainWindowHandle
 if ($AppSized) {
   # Nothing to do here: the app sizes itself.
 } elseif ($Maximize) {

@@ -11,9 +11,9 @@
   -FullPage <width> grows the window to the whole page at that width first, so
   <name>.png has the title bar and top bar above the page, top to bottom.
   A capture is checked: the window's title must name the page asked for from
-  first to last. The window is a real one on your screen, so a click in it, or
-  another copy's request, can change the page part way, and the picture would
-  then show the wrong page, half drawn. Such a capture is deleted and taken
+  first to last. Another copy's request, or with -Foreground a click in the
+  window, can change the page part way, and the picture would then show the
+  wrong page, half drawn. Such a capture is deleted and taken
   once more; a second miss is an error.
   Runs against -DataDir (default .\demo-data) with its own settings and local
   folders, so neither the real history nor your preferences are touched.
@@ -24,9 +24,19 @@ param(
   [string]$Configuration = 'Debug',
   [ValidateSet('dark', 'light')][string]$Theme = 'dark',
   [double]$Delay = 2.5,
-  [int]$FullPage = 0
+  [int]$FullPage = 0,
+  # Show the windows on the real screen, to watch a run.
+  [switch]$Foreground
 )
 $ErrorActionPreference = 'Stop'
+
+# Off the screen unless asked otherwise: this script runs itself again on a
+# desktop of its own, where its windows can neither be seen nor clicked.
+if (-not $Foreground -and $env:ONYX_HIDDEN_DESKTOP -ne '1') {
+  & (Join-Path $PSScriptRoot 'Run-Hidden.ps1') -File $PSCommandPath -Parameters $PSBoundParameters -Separator ';' -TimeoutSeconds 3600
+  return
+}
+
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $DataDir) { $DataDir = Join-Path $root 'demo-data' }
 # Without the demo's settings.ini the app would fall back to the real folders.
