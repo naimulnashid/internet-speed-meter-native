@@ -95,28 +95,18 @@ public static class WindowCapture {
 
   public static string Size(IntPtr h) { RECT r; GetWindowRect(h, out r); return (r.R - r.L) + "x" + (r.B - r.T); }
 
-  [DllImport("wtsapi32.dll")] static extern bool WTSQuerySessionInformationW(IntPtr server, int session, int kind, out IntPtr buffer, out int bytes);
-  [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr buffer);
-  // WTSSessionInfoEx, whose SessionFlags are at byte 16. Only 0 means locked.
-  static bool Locked() {
-    IntPtr b; int n;
-    if (!WTSQuerySessionInformationW(IntPtr.Zero, -1, 25, out b, out n)) return false;
-    try { return n >= 20 && Marshal.ReadInt32(b, 16) == 0; } finally { WTSFreeMemory(b); }
-  }
-
   delegate uint PowerProc(IntPtr context, uint type, IntPtr setting);
   [StructLayout(LayoutKind.Sequential)] struct POWER_CALLBACK { public PowerProc Proc; public IntPtr Context; }
   [DllImport("powrprof.dll")] static extern uint PowerSettingRegisterNotification(ref Guid setting, uint flags, ref POWER_CALLBACK callback, out IntPtr handle);
   static POWER_CALLBACK power;
-  static volatile bool displayWentOff;
+  public static volatile bool DisplayWentOff;
   // GUID_CONSOLE_DISPLAY_STATE, whose value at byte 20 is 0 when off. Windows
   // tells the state at once, then each change; off at any time spoils the run.
   public static void WatchDisplay() {
     var setting = new Guid("6fe69556-704a-47a0-8f24-c28d936fda47"); IntPtr handle;
-    power.Proc = (c, type, s) => { if (type == 0x8013 && Marshal.ReadInt32(s, 20) == 0) displayWentOff = true; return 0; };
+    power.Proc = (c, type, s) => { if (type == 0x8013 && Marshal.ReadInt32(s, 20) == 0) DisplayWentOff = true; return 0; };
     PowerSettingRegisterNotification(ref setting, 2, ref power, out handle);
   }
-  public static bool NotDrawn() { return displayWentOff || Locked(); }
 
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
@@ -166,12 +156,12 @@ public static class WindowCapture {
 # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2. -Width/-Height are then physical.
 [void][WindowCapture]::SetProcessDpiAwarenessContext([IntPtr]::new(-4))
 
-# Windows stops drawing windows once the display is off, as it soon is on a locked
-# PC: the picture has the right size and is blank or cut off. So it is checked
-# before the start and around the save.
+# Windows stops drawing windows once the display is off: the picture has the right
+# size and is blank or cut off. So it is checked before the start and around the
+# save. A locked PC draws as usual, until its display goes off.
 [WindowCapture]::WatchDisplay()
-$notDrawn = 'The PC is locked or its display went off, and Windows draws no window then. Capture again with the display on and the PC unlocked.'
-if ([WindowCapture]::NotDrawn()) { throw $notDrawn }
+$displayOff = 'The display went off, and Windows draws no window then. Capture again with it on.'
+if ([WindowCapture]::DisplayWentOff) { throw $displayOff }
 
 $proc = $null
 if ($Exe) {
@@ -228,9 +218,9 @@ if ($HoverX -ge 0 -and $HoverY -ge 0) {
 
 $full = [System.IO.Path]::GetFullPath($Out)
 New-Item -ItemType Directory -Force (Split-Path $full) | Out-Null
-if ([WindowCapture]::NotDrawn()) { throw $notDrawn }
+if ([WindowCapture]::DisplayWentOff) { throw $displayOff }
 [WindowCapture]::Save($h, $full)
-if ([WindowCapture]::NotDrawn()) { Remove-Item $full; throw $notDrawn }
+if ([WindowCapture]::DisplayWentOff) { Remove-Item $full; throw $displayOff }
 Write-Output "Saved $full (PID $($proc.Id))"
 
 if ($Close) {
