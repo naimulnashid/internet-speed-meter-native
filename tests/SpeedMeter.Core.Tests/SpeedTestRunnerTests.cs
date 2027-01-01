@@ -42,6 +42,22 @@ public class SpeedTestRunnerTests
         Assert.False(pinger.Running);
     }
 
+    [Theory]
+    [InlineData("challenge", true)]
+    [InlineData(null, false)]
+    public async Task A_browser_check_is_told_apart_from_any_other_refusal(string? mitigated, bool check)
+    {
+        var (_, error) = await Run(0, () =>
+        {
+            var refused = new HttpResponseMessage(HttpStatusCode.Forbidden);
+            if (mitigated is not null) refused.Headers.Add("cf-mitigated", mitigated);
+            return refused;
+        }, TestContext.Current.CancellationToken);
+        var said = Assert.IsType<SpeedTestException>(error);
+        Assert.Equal(check, said.BrowserCheck);
+        Assert.Equal(!check, said.Message.Contains("403"));
+    }
+
     /// <summary>Takes in what is sent and answers with a few bytes, slowly enough for a probe to finish alongside.</summary>
     private sealed class Transfers : HttpMessageHandler
     {

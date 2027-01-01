@@ -7,6 +7,6 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <Company>Internet Speed Meter Native</Company>
     <Product>Internet Speed Meter</Product>
-    <Version>0.6.7</Version>
+    <Version>0.6.8</Version>
   </PropertyGroup>
 </Project>

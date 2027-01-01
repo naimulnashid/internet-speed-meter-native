@@ -255,7 +255,9 @@ public sealed class TestPage(PageContext ctx) : IPage
     {
         if (session.Phase == TestPhase.Error)
             yield return Parts.Note("The test could not finish.",
-                $"{session.Error} This needs a working internet connection and access to `{session.RunServer.Host}`; a VPN, a proxy or a firewall can also refuse it.{(session.RunServer.IsNearest ? "" : " The server itself may be down: try another.")}", warn: true);
+                session.BrowserCheck
+                    ? $"{session.Error} The connection itself is working. Choose another server, or try this one again later."
+                    : $"{session.Error} This needs a working internet connection and access to `{session.RunServer.Host}`; a VPN, a proxy or a firewall can also refuse it.{(session.RunServer.IsNearest ? "" : " The server itself may be down: try another.")}", warn: true);
         if (session.Phase != TestPhase.Done || session.Result is not { } r) yield break;
         if (r.Bufferbloat is { } bloat && bloat >= 60)
             yield return Parts.Note($"Latency rose {bloat:0} ms while the link was busy.",

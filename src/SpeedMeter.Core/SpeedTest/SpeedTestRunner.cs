@@ -251,13 +251,25 @@ public sealed class SpeedTestRunner : IDisposable
         }
     }
 
+    /// <summary>
+    /// Cloudflare can put its "are you a browser" check in front of the whole
+    /// server, and says so in a header. That is its decision about this
+    /// connection, not a fault on the line, so it is told apart from any other 403.
+    /// </summary>
+    private static void ThrowIfRefused(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode) return;
+        if (response.Headers.TryGetValues("cf-mitigated", out var how) && how.Contains("challenge", StringComparer.OrdinalIgnoreCase))
+            throw new SpeedTestException("Cloudflare is asking for a browser check, which an app cannot answer.") { BrowserCheck = true };
+        throw new SpeedTestException($"Server answered {(int)response.StatusCode}.");
+    }
     /// <summary>One round trip: an empty download, timed end to end.</summary>
     private async Task<double> ProbeAsync(TestServer server, CancellationToken cancel)
     {
         using var request = Get(server.ProbeUrl, server);
         var clock = Stopwatch.StartNew();
         using var response = await _probes.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancel).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode) throw new SpeedTestException($"Server answered {(int)response.StatusCode}.");
+        ThrowIfRefused(response);
         return clock.Elapsed.TotalMilliseconds;
     }
 
@@ -372,7 +384,7 @@ public sealed class SpeedTestRunner : IDisposable
     {
         using var request = Get(server.DownloadUrl(bytes), server);
         using var response = await _transfers.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode) throw new SpeedTestException($"Server answered {(int)response.StatusCode}.");
+        ThrowIfRefused(response);
         await using var stream = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
         var buffer = new byte[64 * 1024];
         // Stopped at what was asked for: a server that sends whole megabytes must not spend more than the page said.
@@ -393,7 +405,7 @@ public sealed class SpeedTestRunner : IDisposable
             var piece = (bytes + left - 1) / left;
             using var request = new HttpRequestMessage(HttpMethod.Post, server.UploadUrl) { Content = new NoiseContent(piece, note), Headers = { Referrer = server.Page } };
             using var response = await _transfers.SendAsync(request, cancel).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) throw new SpeedTestException($"Server answered {(int)response.StatusCode}.");
+            ThrowIfRefused(response);
             bytes -= piece;
         }
     }
@@ -461,4 +473,8 @@ public sealed class SpeedTestRunner : IDisposable
     }
 }
 
-public sealed class SpeedTestException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class SpeedTestException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>The server wanted proof of a browser: another server is the way on, not another try.</summary>
+    public bool BrowserCheck { get; init; }
+}

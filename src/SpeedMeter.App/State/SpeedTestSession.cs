@@ -70,6 +70,9 @@ public sealed class SpeedTestSession
 
     public string? Error { get; private set; }
 
+    /// <summary>The run ended because the server wanted a browser: the page then suggests another server.</summary>
+    public bool BrowserCheck { get; private set; }
+
     /// <summary>Both ends of the path, fetched as the first test starts: nothing is sent before one does.</summary>
     public ConnectionMeta? Meta { get; private set; }
 
@@ -118,6 +121,7 @@ public sealed class SpeedTestSession
         _cancel = new CancellationTokenSource();
         var cancel = _cancel.Token;
         Error = null;
+        BrowserCheck = false;
         Result = null;
         RunServer = Server;
         DownSeries.Clear();
@@ -159,6 +163,7 @@ public sealed class SpeedTestSession
         {
             // A run that measured but could not save says which, so it does not read as a failed test.
             Error = Phase == TestPhase.Saving ? "The test ran, but the result could not be saved: " + ex.Message : ex.Message;
+            BrowserCheck = ex is SpeedTestException { BrowserCheck: true };
             LiveBps = 0;
             if (!_state.WindowVisible && _state.Ui.NotifySpeedTests) _state.Notify("Speed test could not finish", Error, warning: true);
             Enter(TestPhase.Error);

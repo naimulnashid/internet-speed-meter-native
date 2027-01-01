@@ -22,7 +22,7 @@ try
         _ => Usage(),
     };
 }
-catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or SpeedTestException)
 {
     Console.Error.WriteLine(ex.Message);
     return 1;
