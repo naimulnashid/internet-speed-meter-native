@@ -213,6 +213,25 @@ public static class DemoData
                 Protocol = "HTTP/1.1",
             });
         }
+        // Two evenings the line was in trouble: slow, a long wait under load, and lost packets.
+        foreach (var (ago, share, loss) in new[] { (11, 0.06, 14), (47, 0.11, 6) })
+        {
+            if (ago >= days) continue;
+            var at = today.AddDays(-ago).AddHours(21).AddMinutes(ago).ToUniversalTime();
+            var line = (ago < 40 ? 100 : 50) * Mbps;
+            var profile = Profile.All[0];
+            var (downBps, upBps) = (line * share, UpLine * share * 1.4);
+            runs.Add(new SpeedTestResult
+            {
+                At = at, Profile = profile.Id, Connections = profile.Streams, Server = TestServer.Of("nearest").Host,
+                DownBps = downBps, UpBps = upBps, PeakDownBps = downBps * 1.6, PeakUpBps = upBps * 1.5,
+                LatencyMs = 96, JitterMs = 41, LoadedLatencyMs = 870, LoadedUpLatencyMs = 1_340, LoadedJitterMs = 210, LoadedUpJitterMs = 365,
+                Loss = new LossResult(new LossCount(30, loss / 3), new LossCount(190, loss * 2), new LossCount(110, loss)),
+                DownBytes = downBps * 19.6, UpBytes = upBps * 19.6, DownSeconds = 20, UpSeconds = 20,
+                ClientIsp = "Example Broadband", ClientAsn = 64500, ClientPlace = "Springfield, Example Region, XX",
+                ServerPlace = "Example City (EXA)", Protocol = "HTTP/1.1",
+            });
+        }
         runs.Sort((a, b) => a.At.CompareTo(b.At));
         return runs;
     }
